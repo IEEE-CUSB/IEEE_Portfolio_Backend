@@ -107,8 +107,14 @@ export class RecruitmentController {
     @Param('applicationId', ParseUUIDPipe) applicationId: string,
     @Res() res: Response,
   ) {
-    const file = await this.recruitmentService.getSharedApplicationCv(token, applicationId);
-    res.set({ 'Content-Type': file.contentType, 'Content-Disposition': 'inline; filename="applicant-cv.pdf"' });
+    const file = await this.recruitmentService.getSharedApplicationCv(
+      token,
+      applicationId,
+    );
+    res.set({
+      'Content-Type': file.contentType,
+      'Content-Disposition': 'inline; filename="applicant-cv.pdf"',
+    });
     res.send(file.fileBuffer);
   }
 

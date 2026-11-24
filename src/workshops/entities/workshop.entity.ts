@@ -15,6 +15,7 @@ import { Instructor } from './instructor.entity';
 import { WorkshopRegistration } from './workshop-registration.entity';
 import { WorkshopImage } from './workshop-image.entity';
 import { Category } from '../../categories/entities/category.entity';
+import { WorkshopQuestion } from './workshop-question.entity';
 
 export interface WorkshopContent {
   sectionTitle: string;
@@ -104,4 +105,7 @@ export class Workshop {
 
   @UpdateDateColumn()
   updated_at!: Date;
+
+  @OneToMany(() => WorkshopQuestion, (q) => q.workshop)
+  questions!: WorkshopQuestion[];
 }

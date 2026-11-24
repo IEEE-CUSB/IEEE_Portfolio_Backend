@@ -11,12 +11,14 @@ import {
 } from 'typeorm';
 import { Event } from './event.entity';
 
-export enum EventRegistrationStatus {
-  REGISTERED = 'registered',
-  CANCELLED = 'cancelled',
-  ATTENDED = 'attended',
-  WAITLISTED = 'waitlisted',
-}
+// export enum EventRegistrationStatus {
+//   REGISTERED = 'registered',
+//   CANCELLED = 'cancelled',
+//   ATTENDED = 'attended',
+//   WAITLISTED = 'waitlisted',
+// }
+
+import { RegistrationStatus } from '../../common/registrations/registration-status';
 
 @Entity('event_registrations')
 @Unique('UQ_event_registration_unique', ['event_id', 'user_id'])
@@ -48,14 +50,17 @@ export class EventRegistration {
 
   @Column({
     type: 'enum',
-    enum: EventRegistrationStatus,
-    default: EventRegistrationStatus.REGISTERED,
+    enum: RegistrationStatus,
+    default: RegistrationStatus.ACCEPTED,
   })
-  status!: EventRegistrationStatus;
+  status!: RegistrationStatus;
 
   @CreateDateColumn()
   created_at!: Date;
 
   @UpdateDateColumn()
   updated_at!: Date;
+
+  @Column({ type: 'jsonb', nullable: true })
+  answers!: Record<string, any> | null;
 }
