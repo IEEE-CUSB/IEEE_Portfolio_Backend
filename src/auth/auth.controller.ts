@@ -63,6 +63,8 @@ import { AuthGuard } from '@nestjs/passport';
 import { User } from 'src/users/entities/user.entity';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { EmailOtpDTO } from './dto/email-otp.dto';
+import { plainToInstance } from 'class-transformer';
+import { UserResponseDto } from 'src/users/dto/user-response.dto';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -101,7 +103,9 @@ export class AuthController {
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.AUTH_ME)
   getCurrentUser(@Req() req: Request & { user: User }) {
-    return req.user;
+    return plainToInstance(UserResponseDto, req.user, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @ApiOperation(login_swagger.operation)
@@ -120,7 +124,13 @@ export class AuthController {
       await this.auth_service.login(login_dto);
 
     this.httpOnlyRefreshToken(response, refresh_token);
-    return { access_token, user };
+
+    return {
+      access_token,
+      user: plainToInstance(UserResponseDto, user, {
+        excludeExtraneousValues: true,
+      }),
+    };
   }
 
   @ApiOperation(register_swagger.operation)
@@ -138,7 +148,11 @@ export class AuthController {
     @Body() registerDto: RegisterDTO,
     @UploadedFile() cv?: Express.Multer.File,
   ) {
-    return this.auth_service.register(registerDto, cv);
+    const user = await this.auth_service.register(registerDto, cv);
+
+    return plainToInstance(UserResponseDto, user, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @ApiOperation(logout_swagger.operation)

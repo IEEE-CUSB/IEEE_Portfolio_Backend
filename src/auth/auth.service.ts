@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -369,6 +371,11 @@ export class AuthService {
     if (!user) {
       // Non-revealing for password reset: silently return success without revealing email doesn't exist
       if (purpose === AuthOtpPurpose.PasswordReset) {
+        // We need to reset it wether the user exists or not for hackers to not notice the difference
+        await this.redisService.del(
+          this.getAttemptsKey(purpose, normalizedEmail),
+        );
+
         return { success: true };
       }
       throw new NotFoundException(ERROR_MESSAGES.USER_NOT_FOUND);
@@ -411,16 +418,7 @@ export class AuthService {
     purpose: AuthOtpPurpose,
     consume: boolean = true,
   ): Promise<{ success: boolean }> {
-    const normalizedEmail = email.toLowerCase().trim();
-    const user = await this.user_repository.findByEmail(normalizedEmail);
-
-    // Non-revealing: For password reset check/verify, do not reveal user existence
-    if (!user) {
-      throw new BadRequestException(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN);
-    }
-
-    const otp_prefix = this.getOtpPrefix(purpose);
-    const otpKey = `${otp_prefix}:${user.id}`;
+    const normalizedEmail = normalizeEmail(email);
     const attemptsKey = this.getAttemptsKey(purpose, normalizedEmail);
 
     // 1. Atomically reserve an attempt slot before comparing. Concurrent
@@ -429,30 +427,48 @@ export class AuthService {
       attemptsKey,
       this.OTP_TTL,
     );
-
     if (attempts > OTP_CONFIG.MAX_VERIFY_ATTEMPTS) {
-      await this.redisService.del(otpKey);
-      throw new BadRequestException(ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS);
+      // await this.redisService.del(otpKey);
+      throw new HttpException(
+        ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
+
+    const user = await this.user_repository.findByEmail(normalizedEmail);
+    const otpKey = user ? `${this.getOtpPrefix(purpose)}:${user.id}` : null;
 
     // 2. Retrieve OTP record from Redis
-    const otpDataString = await this.redisService.get(otpKey);
-    if (!otpDataString) {
-      throw new BadRequestException(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN);
+    const otpDataString = otpKey ? await this.redisService.get(otpKey) : null;
+
+    let otpRecord: { otpHash: string } | null = null;
+
+    if (otpDataString) {
+      try {
+        otpRecord = JSON.parse(otpDataString);
+      } catch {
+        otpRecord = null;
+      }
     }
 
-    const otpRecord = JSON.parse(otpDataString);
-    const isOtpValid = await bcrypt.compare(otp, otpRecord.otpHash);
+    const isOtpValid = otpRecord
+      ? await bcrypt.compare(otp, otpRecord.otpHash)
+      : false;
 
-    // 3. If invalid guess: the attempt is already counted; invalidate if this was the last one
-    if (!isOtpValid) {
+    // Non-revealing: For password reset check/verify, do not reveal user existence
+    if (!user || !otpKey || !otpDataString || !isOtpValid) {
       if (attempts >= OTP_CONFIG.MAX_VERIFY_ATTEMPTS) {
-        await this.redisService.del(otpKey);
-        throw new BadRequestException(ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS);
+        if (otpKey) await this.redisService.del(otpKey);
+        throw new HttpException(
+          ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
       }
 
       throw new BadRequestException(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN);
     }
+
+    // 3. If invalid guess: the attempt is already counted; invalidate if this was the last one
 
     if (consume) {
       // 4. Atomically consume the OTP: delete it only if it still holds the exact
@@ -515,24 +531,35 @@ export class AuthService {
       );
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = normalizeEmail(email);
+
+    // 1. Prove possession of the OTP without consuming it, to be sure that this user has an otp in the first place
+    await this.verifyOtp(email, otp, AuthOtpPurpose.PasswordReset, false);
+
     const user = await this.user_repository.findByEmail(normalizedEmail);
     if (!user) {
       // Non-revealing: Throw invalid token instead of User Not Found
       throw new BadRequestException(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN);
     }
 
-    if (user.password) {
-      const isSamePassword = await bcrypt.compare(password, user.password);
-      if (isSamePassword) {
-        throw new BadRequestException(ERROR_MESSAGES.NEW_PASSWORD_SAME_AS_OLD);
-      }
+    // 2. Only now load the password hash
+    const withPassword = await this.user_repository.findByIdWithPassword(
+      user.id,
+    );
+
+    if (
+      withPassword?.password &&
+      (await bcrypt.compare(password, withPassword.password))
+    ) {
+      throw new BadRequestException(ERROR_MESSAGES.NEW_PASSWORD_SAME_AS_OLD);
     }
 
-    await this.verifyOtp(email, otp, AuthOtpPurpose.PasswordReset);
-
+    // hash first because if anything happens the otp is still not consumed
     const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
     const passwordHash = await bcrypt.hash(password, saltRounds);
+
+    // 3. Consume the OTP, then hash and update as before
+    await this.verifyOtp(email, otp, AuthOtpPurpose.PasswordReset);
 
     await this.user_repository.update(user.id, { password: passwordHash });
 
