@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -33,6 +34,7 @@ enum AuthOtpPurpose {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly REDIS_REFRESH_TOKEN_PREFIX =
     process.env.REDIS_REFRESH_TOKEN_PREFIX ?? RedisKeyPrefix.RefreshToken;
   private readonly REDIS_EMAIL_OTP_PREFIX =
@@ -218,6 +220,12 @@ export class AuthService {
       throw new BadRequestException(ERROR_MESSAGES.USERNAME_ALREADY_TAKEN);
     }
 
+    if (cvFile && cvFile.size > ALLOWED_MAX_CV_SIZE) {
+      throw new BadRequestException(
+        `CV file size exceeds the maximum allowed size of ${ALLOWED_MAX_CV_SIZE} bytes`,
+      );
+    }
+
     const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
@@ -253,9 +261,10 @@ export class AuthService {
           cv_file_key: uploadResult.fileKey,
         });
       } catch (error) {
-        console.error(
-          `Failed to upload CV during registration for user ${newUser.id}:`,
-          error,
+        const err = error as Error;
+        this.logger.error(
+          `Failed to upload CV during registration for user ${newUser.id} (size=${cvFile.size}, mime=${cvFile.mimetype}): ${err?.message}`,
+          err?.stack,
         );
       }
     }
