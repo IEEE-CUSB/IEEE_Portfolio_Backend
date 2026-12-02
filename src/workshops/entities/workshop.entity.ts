@@ -15,6 +15,7 @@ import { Instructor } from './instructor.entity';
 import { WorkshopRegistration } from './workshop-registration.entity';
 import { WorkshopImage } from './workshop-image.entity';
 import { Category } from '../../categories/entities/category.entity';
+import { WorkshopSession } from './workshop-session.entity';
 
 export interface WorkshopContent {
   sectionTitle: string;
@@ -95,6 +96,10 @@ export class Workshop {
 
   @OneToMany(() => WorkshopImage, (image) => image.workshop)
   images!: WorkshopImage[];
+
+  /** The workshop's meetings (attendance is taken per session). */
+  @OneToMany(() => WorkshopSession, (session) => session.workshop)
+  sessions!: WorkshopSession[];
 
   @Column({ default: true })
   is_published!: boolean;

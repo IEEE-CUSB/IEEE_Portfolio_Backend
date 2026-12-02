@@ -5,11 +5,13 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
   Unique,
 } from 'typeorm';
 import { Workshop } from './workshop.entity';
+import { SessionAttendance } from './session-attendance.entity';
 
 export enum WorkshopRegistrationStatus {
   PENDING = 'pending',
@@ -53,6 +55,10 @@ export class WorkshopRegistration {
     default: WorkshopRegistrationStatus.PENDING,
   })
   status!: WorkshopRegistrationStatus;
+
+  /** One row per session this participant was marked for. */
+  @OneToMany(() => SessionAttendance, (attendance) => attendance.registration)
+  attendance!: SessionAttendance[];
 
   @CreateDateColumn()
   created_at!: Date;

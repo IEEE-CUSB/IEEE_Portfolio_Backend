@@ -4,6 +4,8 @@ import { Workshop } from './entities/workshop.entity';
 import { Instructor } from './entities/instructor.entity';
 import { WorkshopRegistration } from './entities/workshop-registration.entity';
 import { WorkshopImage } from './entities/workshop-image.entity';
+import { WorkshopSession } from './entities/workshop-session.entity';
+import { SessionAttendance } from './entities/session-attendance.entity';
 import { InstructorsController } from './instructors.controller';
 import { InstructorsService } from './instructors.service';
 import { WorkshopsController } from './workshops.controller';
@@ -16,6 +18,8 @@ import { WorkshopsService } from './workshops.service';
       Instructor,
       WorkshopRegistration,
       WorkshopImage,
+      WorkshopSession,
+      SessionAttendance,
     ]),
   ],
   controllers: [InstructorsController, WorkshopsController],
