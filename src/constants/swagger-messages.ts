@@ -66,7 +66,11 @@ export const ERROR_MESSAGES = {
   // categories
   CATEGORY_NOT_FOUND: 'Category not found',
   CATEGORY_ALREADY_EXISTS: 'Category name already exists',
+  CATEGORY_OWNER_TYPE_MISMATCH:
+    'Category type does not match the owning resource',
   CATEGORY_HAS_COMMITTEES: 'Cannot delete category with existing committees',
+  INSTRUCTOR_SCOPE_MISMATCH:
+    'Instructor and workshop must belong to the same society',
 
   // committees
   COMMITTEE_NOT_FOUND: 'Committee not found',

@@ -1,13 +1,11 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CommitteesRepository } from 'src/committees/committees.repository';
 import { CategoriesRepository } from 'src/categories/categories.repository';
 import { CreateCommitteeDto } from './dto/create-committee.dto';
 import { UpdateCommitteeDto } from './dto/update-committee.dto';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
+import { CategoryType } from 'src/categories/entities/category.entity';
+import { assertCategoryOwnerType } from 'src/categories/category-owner.validator';
 
 @Injectable()
 export class AdminCommitteesService {
@@ -17,7 +15,11 @@ export class AdminCommitteesService {
   ) {}
 
   async create(createCommitteeDto: CreateCommitteeDto) {
-    await this.assertCategoryExists(createCommitteeDto.category_id);
+    await assertCategoryOwnerType(
+      this.categoriesRepository,
+      createCommitteeDto.category_id,
+      CategoryType.COMMITTEE,
+    );
 
     const committee = this.committeesRepository.create(createCommitteeDto);
     return await this.committeesRepository.save(committee);
@@ -32,7 +34,11 @@ export class AdminCommitteesService {
 
     // Validate category exists if category_id is being updated
     if (updateCommitteeDto.category_id) {
-      await this.assertCategoryExists(updateCommitteeDto.category_id);
+      await assertCategoryOwnerType(
+        this.categoriesRepository,
+        updateCommitteeDto.category_id,
+        CategoryType.COMMITTEE,
+      );
     }
 
     Object.assign(committee, updateCommitteeDto);
@@ -51,13 +57,5 @@ export class AdminCommitteesService {
     return {
       message: 'Committee and all associated members deleted successfully',
     };
-  }
-
-  private async assertCategoryExists(categoryId: string) {
-    const category = await this.categoriesRepository.findById(categoryId);
-
-    if (!category) {
-      throw new BadRequestException(ERROR_MESSAGES.CATEGORY_NOT_FOUND);
-    }
   }
 }

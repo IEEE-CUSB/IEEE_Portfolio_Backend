@@ -11,6 +11,7 @@ import { CreateInstructorDto } from './dto/create-instructor.dto';
 import { UpdateInstructorDto } from './dto/update-instructor.dto';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { assertInstructorWorkshopSociety } from 'src/workshops/instructor-scope.validator';
 
 const INSTRUCTORS_MEDIA_FOLDER = resolveMediaFolder(
   'INSTRUCTORS_IMAGES_FILE_NAME',
@@ -35,15 +36,25 @@ export class AdminInstructorsService {
   }
 
   async update(id: string, updateInstructorDto: UpdateInstructorDto) {
-    const instructor = await this.instructorsRepository.preload({
-      id,
-      ...updateInstructorDto,
+    const instructor = await this.instructorsRepository.findOne({
+      where: { id },
+      relations: ['workshops'],
     });
 
     if (!instructor) {
       throw new NotFoundException(ERROR_MESSAGES.INSTRUCTOR_NOT_FOUND);
     }
 
+    if (updateInstructorDto.society !== undefined) {
+      (instructor.workshops ?? []).forEach((workshop) =>
+        assertInstructorWorkshopSociety(
+          workshop.society,
+          updateInstructorDto.society,
+        ),
+      );
+    }
+
+    Object.assign(instructor, updateInstructorDto);
     return this.instructorsRepository.save(instructor);
   }
 

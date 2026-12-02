@@ -7,6 +7,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Workshop } from './workshop.entity';
+import { Society } from 'src/recruitment/enums/society.enum';
 
 @Entity('instructors')
 export class Instructor {
@@ -24,6 +25,9 @@ export class Instructor {
 
   @Column({ type: 'varchar', nullable: true })
   image_public_id!: string | null;
+
+  @Column({ type: 'enum', enum: Society, nullable: true })
+  society!: Society | null;
 
   @ManyToMany(() => Workshop, (workshop) => workshop.instructors)
   workshops!: Workshop[];

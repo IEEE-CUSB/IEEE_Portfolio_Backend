@@ -25,6 +25,9 @@ import { RecruitmentService } from '../../recruitment/recruitment.service';
 import { VacancyQuestion } from 'src/recruitment/entities/vacancy-question.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { CategoriesRepository } from 'src/categories/categories.repository';
+import { CategoryType } from 'src/categories/entities/category.entity';
+import { assertCategoryOwnerType } from 'src/categories/category-owner.validator';
 
 const VACANCIES_MEDIA_FOLDER = resolveMediaFolder(
   'VACANCIES_IMAGES_FILE_NAME',
@@ -70,6 +73,7 @@ export class AdminRecruitmentService {
     private readonly mediaService: MediaService,
     @InjectRepository(VacancyQuestion)
     private readonly questionRepo: Repository<VacancyQuestion>,
+    private readonly categoriesRepository: CategoriesRepository,
   ) {}
 
   createApplicationShare(vacancyId: string) {
@@ -77,12 +81,28 @@ export class AdminRecruitmentService {
   }
 
   async createVacancy(dto: CreateVacancyDto) {
+    if (dto.category_id) {
+      await assertCategoryOwnerType(
+        this.categoriesRepository,
+        dto.category_id,
+        CategoryType.RECRUITMENT,
+      );
+    }
+
     const vacancy = this.vacanciesRepository.create(dto);
     return this.vacanciesRepository.save(vacancy);
   }
 
   async updateVacancy(id: string, dto: UpdateVacancyDto) {
     const { questions, ...vacancyFields } = dto;
+
+    if (vacancyFields.category_id) {
+      await assertCategoryOwnerType(
+        this.categoriesRepository,
+        vacancyFields.category_id,
+        CategoryType.RECRUITMENT,
+      );
+    }
 
     const vacancy = await this.vacanciesRepository.preload({
       id,

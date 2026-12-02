@@ -6,10 +6,12 @@ import { EventRegistration } from 'src/events/entities/event-registration.entity
 import { User } from 'src/users/entities/user.entity';
 import { AdminEventsController } from './admin-events.controller';
 import { AdminEventsService } from './admin-events.service';
+import { CategoriesModule } from 'src/categories/categories.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Event, EventImage, EventRegistration, User]),
+    CategoriesModule,
   ],
   controllers: [AdminEventsController],
   providers: [AdminEventsService],

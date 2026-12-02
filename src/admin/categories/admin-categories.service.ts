@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -47,6 +48,15 @@ export class AdminCategoriesService {
 
     if (!category) {
       throw new NotFoundException(ERROR_MESSAGES.CATEGORY_NOT_FOUND);
+    }
+
+    if (updateCategoryDto.type && updateCategoryDto.type !== category.type) {
+      const { usageCount } = await this.getUsage(id);
+      if (usageCount > 0) {
+        throw new BadRequestException(
+          ERROR_MESSAGES.CATEGORY_OWNER_TYPE_MISMATCH,
+        );
+      }
     }
 
     // Check for duplicate name if name is being updated

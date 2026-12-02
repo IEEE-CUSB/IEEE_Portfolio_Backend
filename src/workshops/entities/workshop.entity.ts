@@ -15,6 +15,7 @@ import { Instructor } from './instructor.entity';
 import { WorkshopRegistration } from './workshop-registration.entity';
 import { WorkshopImage } from './workshop-image.entity';
 import { Category } from '../../categories/entities/category.entity';
+import { Society } from 'src/recruitment/enums/society.enum';
 
 export interface WorkshopContent {
   sectionTitle: string;
@@ -53,6 +54,9 @@ export class Workshop {
 
   @Column()
   location!: string;
+
+  @Column({ type: 'enum', enum: Society, nullable: true })
+  society!: Society | null;
 
   @Column({ type: 'timestamp' })
   start_time!: Date;

@@ -18,6 +18,10 @@ import { CreateWorkshopDto } from './dto/create-workshop.dto';
 import { UpdateWorkshopDto } from './dto/update-workshop.dto';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { CategoriesRepository } from 'src/categories/categories.repository';
+import { CategoryType } from 'src/categories/entities/category.entity';
+import { assertCategoryOwnerType } from 'src/categories/category-owner.validator';
+import { assertInstructorWorkshopSociety } from 'src/workshops/instructor-scope.validator';
 
 const WORKSHOPS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
   'WORKSHOPS_PRIMARY_IMAGES_FILE_NAME',
@@ -42,6 +46,7 @@ export class AdminWorkshopsService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly mediaService: MediaService,
+    private readonly categoriesRepository: CategoriesRepository,
   ) {}
 
   private getMissingIds(requestedIds: string[], foundIds: string[]) {
@@ -68,6 +73,12 @@ export class AdminWorkshopsService {
   }
 
   async create(createWorkshopDto: CreateWorkshopDto, currentUser: User) {
+    await assertCategoryOwnerType(
+      this.categoriesRepository,
+      createWorkshopDto.category_id,
+      CategoryType.WORKSHOP,
+    );
+
     const start_time = new Date(createWorkshopDto.start_time);
     const end_time = new Date(createWorkshopDto.end_time);
     const registration_deadline = new Date(
@@ -94,9 +105,16 @@ export class AdminWorkshopsService {
           `Instructor(s) not found: ${missingInstructorIds.join(', ')}`,
         );
       }
+      instructors.forEach((instructor) =>
+        assertInstructorWorkshopSociety(
+          createWorkshopDto.society,
+          instructor.society,
+        ),
+      );
     }
 
-    const { instructor_ids, ...rest } = createWorkshopDto;
+    const rest = { ...createWorkshopDto };
+    delete rest.instructor_ids;
     const workshop = this.workshopsRepository.create({
       ...rest,
       instructors,
@@ -121,7 +139,15 @@ export class AdminWorkshopsService {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
 
-    if (updateWorkshopDto.instructor_ids) {
+    if (updateWorkshopDto.category_id) {
+      await assertCategoryOwnerType(
+        this.categoriesRepository,
+        updateWorkshopDto.category_id,
+        CategoryType.WORKSHOP,
+      );
+    }
+
+    if (updateWorkshopDto.instructor_ids !== undefined) {
       const instructors = await this.instructorsRepository.find({
         where: { id: In(updateWorkshopDto.instructor_ids) },
       });
@@ -138,7 +164,8 @@ export class AdminWorkshopsService {
       workshop.instructors = instructors;
     }
 
-    const { instructor_ids, ...rest } = updateWorkshopDto;
+    const rest = { ...updateWorkshopDto };
+    delete rest.instructor_ids;
     Object.assign(workshop, rest);
 
     if (updateWorkshopDto.start_time)
@@ -148,6 +175,15 @@ export class AdminWorkshopsService {
     if (updateWorkshopDto.registration_deadline) {
       workshop.registration_deadline = new Date(
         updateWorkshopDto.registration_deadline,
+      );
+    }
+
+    if (
+      updateWorkshopDto.instructor_ids !== undefined ||
+      updateWorkshopDto.society !== undefined
+    ) {
+      (workshop.instructors ?? []).forEach((instructor) =>
+        assertInstructorWorkshopSociety(workshop.society, instructor.society),
       );
     }
 

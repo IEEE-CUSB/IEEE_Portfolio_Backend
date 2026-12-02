@@ -17,6 +17,9 @@ import { CreateEventDto } from 'src/admin/events/dto/create-event.dto';
 import { UpdateEventDto } from 'src/admin/events/dto/update-event.dto';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { CategoriesRepository } from 'src/categories/categories.repository';
+import { CategoryType } from 'src/categories/entities/category.entity';
+import { assertCategoryOwnerType } from 'src/categories/category-owner.validator';
 
 const EVENTS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
   'EVENTS_PRIMARY_IMAGES_FILE_NAME',
@@ -39,6 +42,7 @@ export class AdminEventsService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly mediaService: MediaService,
+    private readonly categoriesRepository: CategoriesRepository,
   ) {}
 
   private getMissingIds(requestedIds: string[], foundIds: string[]) {
@@ -61,6 +65,12 @@ export class AdminEventsService {
   }
 
   async create(createEventDto: CreateEventDto, currentUser: User) {
+    await assertCategoryOwnerType(
+      this.categoriesRepository,
+      createEventDto.category_id,
+      CategoryType.EVENT,
+    );
+
     const start_time = new Date(createEventDto.start_time);
     const end_time = new Date(createEventDto.end_time);
     const registration_deadline = new Date(
@@ -99,6 +109,14 @@ export class AdminEventsService {
 
     if (!event) {
       throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
+    }
+
+    if (updateEventDto.category_id) {
+      await assertCategoryOwnerType(
+        this.categoriesRepository,
+        updateEventDto.category_id,
+        CategoryType.EVENT,
+      );
     }
 
     Object.assign(event, updateEventDto);

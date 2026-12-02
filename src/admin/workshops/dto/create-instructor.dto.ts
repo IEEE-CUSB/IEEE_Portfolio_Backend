@@ -1,11 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum } from 'class-validator';
 import { STRING_MAX_LENGTH } from 'src/constants/variables';
+import { Society } from 'src/recruitment/enums/society.enum';
 import {
   IsHumanText,
   IsOptionalHumanText,
 } from 'src/decorators/human-text.decorator';
 
 export class CreateInstructorDto {
+  @ApiProperty({ enum: Society, description: 'Instructor society' })
+  @IsEnum(Society)
+  society!: Society;
+
   @ApiProperty({
     description: 'Instructor name',
     example: 'Dr. Jane Doe',

@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  IsEnum,
   Matches,
   MaxLength,
   Min,
@@ -16,6 +17,7 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { STRING_MAX_LENGTH } from 'src/constants/variables';
+import { Society } from 'src/recruitment/enums/society.enum';
 import {
   CONTAINS_LETTERS_REGEX,
   IsHumanText,
@@ -46,6 +48,10 @@ export class WorkshopContentDto {
 }
 
 export class CreateWorkshopDto {
+  @ApiProperty({ enum: Society, description: 'Workshop society' })
+  @IsEnum(Society)
+  society!: Society;
+
   @ApiProperty({
     description: 'Workshop title',
     example: 'IEEE Web Development Workshop',
