@@ -23,6 +23,7 @@ import {
   ApiQuery,
   ApiConsumes,
   ApiBody,
+  ApiProduces,
 } from '@nestjs/swagger';
 import {
   ApiForbiddenErrorResponse,
@@ -42,6 +43,7 @@ import {
   apply_to_vacancy_swagger,
   get_my_applications_swagger,
   revoke_application_swagger,
+  export_shared_applications_swagger,
 } from './recruitment.swagger';
 import { ResponseMessage } from '../decorators/response-message.decorator';
 import type { Request, Response } from 'express';
@@ -75,11 +77,15 @@ export class RecruitmentController {
   getOpenVacancies(
     @Query('search') search?: string,
     @Query('category_id') category_id?: string,
+    @Query('society') society?: string,
   ) {
-    return this.recruitmentService.getOpenVacancies(search, category_id);
+    return this.recruitmentService.getOpenVacancies(
+      search,
+      category_id,
+      society,
+    );
   }
 
-  
   @Get('vacancies/:id')
   @ApiOperation({ summary: 'Get a specific vacancy by ID' })
   @ApiOkResponse({ description: 'Vacancy details retrieved successfully' })
@@ -90,7 +96,31 @@ export class RecruitmentController {
     return this.recruitmentService.getVacancyById(id);
   }
 
-@Post('vacancies/:id/apply')
+  @Get('shared-applications/:token')
+  @ApiBearerAuth()
+  getSharedApplications(@Param('token') token: string) {
+    return this.recruitmentService.getSharedApplications(token);
+  }
+
+  @Get('shared-applications/:token/:applicationId/cv')
+  @ApiBearerAuth()
+  async getSharedApplicationCv(
+    @Param('token') token: string,
+    @Param('applicationId', ParseUUIDPipe) applicationId: string,
+    @Res() res: Response,
+  ) {
+    const file = await this.recruitmentService.getSharedApplicationCv(
+      token,
+      applicationId,
+    );
+    res.set({
+      'Content-Type': file.contentType,
+      'Content-Disposition': 'inline; filename="applicant-cv.pdf"',
+    });
+    res.send(file.fileBuffer);
+  }
+
+  @Post('vacancies/:id/apply')
   @ApiOperation(apply_to_vacancy_swagger.operation)
   @ApiCreatedResponse(apply_to_vacancy_swagger.responses.success)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.ALREADY_APPLIED_OR_CLOSED)
@@ -152,10 +182,32 @@ export class RecruitmentController {
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage('File uploaded successfully')
-  async uploadApplicationFile(
-    @UploadedFile() file: any,
-  ) {
+  async uploadApplicationFile(@UploadedFile() file: any) {
     return this.recruitmentService.uploadApplicationFile(file);
   }
-}
 
+  @Get('shared-applications/:token/export/excel')
+  @ApiOperation(export_shared_applications_swagger.operation)
+  @ApiProduces(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  @ApiOkResponse(export_shared_applications_swagger.responses.success)
+  @ApiForbiddenErrorResponse(
+    'This application share link is invalid or expired',
+  )
+  @ApiNotFoundErrorResponse(ERROR_MESSAGES.VACANCY_NOT_FOUND)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
+  async exportSharedApplications(
+    @Param('token') token: string,
+    @Res() res: Response,
+  ) {
+    const file = await this.recruitmentService.exportSharedApplications(token);
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${file.fileName}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+      'Cache-Control': 'no-store',
+    });
+    res.send(file.fileBuffer);
+  }
+}

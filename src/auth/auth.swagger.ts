@@ -1,18 +1,25 @@
-import { SUCCESS_MESSAGES } from '../constants/swagger-messages';
+import {
+  ERROR_MESSAGES,
+  SUCCESS_MESSAGES,
+} from '../constants/swagger-messages';
 
 const user_example = {
   id: 'd102dadc-0b17-4e83-812b-00103b606a1f',
-  email: 'mariorafat10@gmail.com',
-  username: 'MarioRaafat',
   name: 'Mario Raafat',
+  username: 'MarioRaafat',
+  email: 'mariorafat10@gmail.com',
+  image_url: null,
+  role: {},
+  bio: 'I am famous',
   faculty: 'Engineering',
   university: 'Cairo University',
   academic_year: 3,
-  phone_number: '+201204878505',
-  github_id: null,
-  google_id: null,
-  image_url: null,
   major: 'Computer Science',
+  phone: '+201204878505',
+  verified_email: true,
+  created_at: '2026-11-29T15:28:26.798Z',
+  // github_id: null,
+  // google_id: null,
 };
 
 export const get_current_user_swagger = {
@@ -72,6 +79,18 @@ export const login_swagger = {
             example:
               'refresh_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...; HttpOnly; Secure; SameSite=Strict',
           },
+        },
+      },
+    },
+    emailNotVerified: {
+      description:
+        'Login denied because the user email has not been verified. The frontend should redirect the user to the OTP verification page.',
+      schema: {
+        example: {
+          statusCode: 403,
+          message: ERROR_MESSAGES.EMAIL_NOT_VERIFIED,
+          code: 'EMAIL_NOT_VERIFIED',
+          email: 'student@example.com',
         },
       },
     },
