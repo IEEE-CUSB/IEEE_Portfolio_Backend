@@ -45,7 +45,10 @@ export class CommitteesRepository {
   async findByIdWithMembers(id: string): Promise<Committee | null> {
     return this.committeeRepository.findOne({
       where: { id },
-      relations: ['category', 'members'],
+      relations: {
+        category: true,
+        members: true,
+      },
       order: {
         members: {
           role: 'ASC',

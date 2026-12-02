@@ -136,7 +136,7 @@ export class WorkshopsService {
 
     const workshop = await this.workshopsRepository.findOne({
       where: { id, ...(!isAdmin && { is_published: true }) },
-      relations: ['images', 'instructors', 'category'],
+      relations: { images: true, instructors: true, category: true },
     });
 
     if (!workshop) {

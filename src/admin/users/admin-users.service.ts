@@ -80,7 +80,9 @@ export class AdminUsersService {
   async findOne(id: string) {
     const user = await this.usersRepository.findOne({
       where: { id },
-      relations: ['role'],
+      relations: {
+        role: true,
+      },
     });
 
     if (!user) {
@@ -148,7 +150,9 @@ export class AdminUsersService {
   async updateRole(id: string, updateUserRoleDto: UpdateUserRoleDto) {
     const user = await this.usersRepository.findOne({
       where: { id },
-      relations: ['role'],
+      relations: {
+        role: true,
+      },
     });
 
     if (!user) {

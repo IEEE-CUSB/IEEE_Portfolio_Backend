@@ -48,7 +48,7 @@ export class UsersService {
     }
     const user = await this.usersRepository.findOne({
       where: { id },
-      relations: ['role'],
+      relations: { role: true },
     });
 
     if (!user) {
@@ -229,17 +229,17 @@ export class UsersService {
       await Promise.all([
         this.eventRegistrationsRepository.find({
           where: { user_id: userId },
-          relations: ['event'],
+          relations: { event: true },
           order: { created_at: 'DESC' },
         }),
         this.workshopRegistrationsRepository.find({
           where: { user_id: userId },
-          relations: ['workshop'],
+          relations: { workshop: true },
           order: { created_at: 'DESC' },
         }),
         this.applicationsRepository.find({
           where: { user_id: userId },
-          relations: ['vacancy'],
+          relations: { vacancy: true },
           order: { created_at: 'DESC' },
         }),
       ]);

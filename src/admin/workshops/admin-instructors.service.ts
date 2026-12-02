@@ -38,7 +38,9 @@ export class AdminInstructorsService {
   async update(id: string, updateInstructorDto: UpdateInstructorDto) {
     const instructor = await this.instructorsRepository.findOne({
       where: { id },
-      relations: ['workshops'],
+      relations: {
+        workshops: true,
+      },
     });
 
     if (!instructor) {

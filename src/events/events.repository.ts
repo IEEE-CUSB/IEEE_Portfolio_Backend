@@ -70,7 +70,10 @@ export class EventsRepository {
   ): Promise<Event | null> {
     return this.eventsRepository.findOne({
       where: { id, ...(publishedOnly && { is_published: true }) },
-      relations: ['images', 'category'],
+      relations: {
+        images: true,
+        category: true,
+      },
     });
   }
 }

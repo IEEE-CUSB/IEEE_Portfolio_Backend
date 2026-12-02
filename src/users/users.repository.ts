@@ -4,7 +4,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, FindOptionsRelations } from 'typeorm';
 import { User } from './entities/user.entity';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { normalizeEmail } from 'src/common/utils/normalize-email.util';
@@ -16,7 +16,10 @@ export class UsersRepository {
     private readonly userRepository: Repository<User>,
   ) {}
 
-  async findById(id: string, relations: string[] = ['role']): Promise<User> {
+  async findById(
+    id: string,
+    relations: FindOptionsRelations<User> = { role: true },
+  ): Promise<User> {
     try {
       const user = await this.userRepository.findOne({
         where: { id },
@@ -44,7 +47,7 @@ export class UsersRepository {
 
   async findByEmail(
     email: string,
-    relations: string[] = ['role'],
+    relations: FindOptionsRelations<User> = { role: true },
   ): Promise<User | null> {
     try {
       return await this.userRepository.findOne({
@@ -61,7 +64,7 @@ export class UsersRepository {
 
   async findByUsername(
     username: string,
-    relations: string[] = ['role'],
+    relations: FindOptionsRelations<User> = { role: true },
   ): Promise<User | null> {
     try {
       return await this.userRepository.findOne({
@@ -84,15 +87,13 @@ export class UsersRepository {
    */
   async findByIdWithPassword(
     id: string,
-    relations: string[] = ['role'],
+    relations: FindOptionsRelations<User> = { role: true },
   ): Promise<User> {
     try {
-      const user = await this.userRepository
-        .createQueryBuilder('user')
-        .leftJoinAndSelect('user.role', 'role')
-        .where('user.id = :id', { id })
-        .addSelect('user.password')
-        .getOne();
+      const user = await this.userRepository.findOne({
+        where: { id },
+        relations,
+      });
 
       if (!user) {
         throw new NotFoundException(ERROR_MESSAGES.USER_NOT_FOUND);
@@ -100,7 +101,7 @@ export class UsersRepository {
 
       return user;
     } catch (error) {
-      console.error('Error in findByIdWithPassword:', error);
+      console.error('Error in findById:', error);
 
       if (error instanceof NotFoundException) {
         throw error;

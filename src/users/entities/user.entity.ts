@@ -57,7 +57,7 @@ export class User {
   @Column()
   university!: string;
 
-  @Column({ type: 'int', width: 1 })
+  @Column('int')
   academic_year!: number;
 
   @Column({ default: 'General' })

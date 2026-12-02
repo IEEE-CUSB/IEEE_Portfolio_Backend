@@ -132,7 +132,9 @@ export class AdminWorkshopsService {
   async update(id: string, updateWorkshopDto: UpdateWorkshopDto) {
     const workshop = await this.workshopsRepository.findOne({
       where: { id },
-      relations: ['instructors'],
+      relations: {
+        instructors: true,
+      },
     });
 
     if (!workshop) {
@@ -249,7 +251,9 @@ export class AdminWorkshopsService {
   async remove(id: string) {
     const workshop = await this.workshopsRepository.findOne({
       where: { id },
-      relations: ['images'],
+      relations: {
+        images: true,
+      },
     });
 
     if (!workshop) {

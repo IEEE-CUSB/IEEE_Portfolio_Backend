@@ -15,7 +15,7 @@ export class MediaService {
 
   private configureCloudinary() {
     if (!this.isCloudinaryEnabled) return;
-    
+
     const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } =
       process.env;
 
@@ -70,10 +70,10 @@ export class MediaService {
         Readable.from(webpBuffer).pipe(uploadStream);
       });
     } else {
-      const fileName = file.originalname 
-        ? file.originalname.replace(/\.[^/.]+$/, '.webp') 
+      const fileName = file.originalname
+        ? file.originalname.replace(/\.[^/.]+$/, '.webp')
         : 'image.webp';
-        
+
       const uploaded = await this.storageService.uploadFile({
         fileName,
         fileBuffer: webpBuffer,

@@ -20,7 +20,7 @@ export class InstructorsService {
   async findOne(id: string) {
     const instructor = await this.instructorsRepository.findOne({
       where: { id },
-      relations: ['workshops'],
+      relations: { workshops: true },
     });
 
     if (!instructor) {

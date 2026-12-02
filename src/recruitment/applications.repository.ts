@@ -78,7 +78,10 @@ export class ApplicationsRepository {
   async findByUser(userId: string): Promise<Application[]> {
     return this.applicationsRepository.find({
       where: { user_id: userId },
-      relations: ['vacancy', 'user'],
+      relations: {
+        vacancy: true,
+        user: true,
+      },
       order: { created_at: 'DESC' },
     });
   }
@@ -90,7 +93,9 @@ export class ApplicationsRepository {
   async findByIdWithUser(id: string): Promise<Application | null> {
     return this.applicationsRepository.findOne({
       where: { id },
-      relations: ['user'],
+      relations: {
+        user: true,
+      },
     });
   }
 
@@ -100,6 +105,9 @@ export class ApplicationsRepository {
   ): Promise<Application | null> {
     return this.applicationsRepository.findOne({
       where: { id, user_id: userId },
+      relations: {
+        user: true,
+      },
     });
   }
 

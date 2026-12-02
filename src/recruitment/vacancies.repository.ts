@@ -83,7 +83,10 @@ export class VacanciesRepository {
   async findById(id: string): Promise<Vacancy | null> {
     return this.vacanciesRepository.findOne({
       where: { id },
-      relations: ['category', 'questions'],
+      relations: {
+        category: true,
+        questions: true,
+      },
     });
   }
 

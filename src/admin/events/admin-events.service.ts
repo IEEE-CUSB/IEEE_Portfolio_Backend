@@ -189,7 +189,9 @@ export class AdminEventsService {
   async remove(id: string) {
     const event = await this.eventsRepository.findOne({
       where: { id },
-      relations: ['images'],
+      relations: {
+        images: true,
+      },
     });
 
     if (!event) {
@@ -289,7 +291,9 @@ export class AdminEventsService {
     const [registrations, total] =
       await this.registrationsRepository.findAndCount({
         where: { event_id: eventId },
-        relations: ['user'],
+        relations: {
+          user: true,
+        },
         skip,
         take: limit,
         order: { created_at: 'DESC' },
