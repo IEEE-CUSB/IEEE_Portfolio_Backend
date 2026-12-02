@@ -111,9 +111,10 @@ export class AuthController {
   @ApiOperation(login_swagger.operation)
   @ApiBody({ type: LoginDTO })
   @ApiOkResponse(login_swagger.responses.success)
-  @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.WRONG_PASSWORD)
-  @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
+  @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.WRONG_CREDENTIALS)
   @ApiForbiddenResponse(login_swagger.responses.emailNotVerified)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_REQUESTS)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.LOGGED_IN)
   @Post('login')
   async login(
@@ -215,16 +216,13 @@ export class AuthController {
     return this.auth_service.sendEmailOtp(dto.email);
   }
 
-  @ApiOperation({
-    summary: 'Verify email OTP',
-    description:
-      'Verify the email OTP using email + OTP. No authentication required. ' +
-      'Intended for post-registration flow before a JWT is issued.',
-  })
+  @ApiOperation(verify_email_otp_swagger.operation)
+  @ApiBody({ type: EmailOtpDTO })
+  @ApiOkResponse(verify_email_otp_swagger.responses.success)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
-  @ResponseMessage(SUCCESS_MESSAGES.EMAIL_VERIFIED)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @Patch('otp/email/verify')
   async verifyEmailOtp(@Body() email_otp_dto: EmailOtpDTO) {
     return this.auth_service.verifyEmailOtp(
@@ -233,11 +231,13 @@ export class AuthController {
     );
   }
 
-  @ApiOperation(send_password_reset_otp_swagger.operation)
+  @ApiOperation(send_email_otp_swagger.operation)
   @ApiBody({ type: GenerateOtpDTO })
-  @ApiOkResponse(send_password_reset_otp_swagger.responses.success)
+  @ApiOkResponse(send_email_otp_swagger.responses.success)
+  @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.ACCOUNT_ALREADY_VERIFIED)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_REQUESTS)
-  @ResponseMessage(SUCCESS_MESSAGES.PASSWORD_RESET_OTP_SENT)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @Post('otp/password/send')
   async sendPasswordResetOtp(@Body() generate_otp_dto: GenerateOtpDTO) {
     const result = await this.auth_service.sendPasswordResetOtp(
