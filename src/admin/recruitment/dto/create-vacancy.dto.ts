@@ -6,6 +6,7 @@ import {
   IsArray,
   IsEnum,
   IsNumber,
+  IsString,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -38,6 +39,7 @@ export class VacancyQuestionDto {
   @ApiPropertyOptional({ example: ['Option 1', 'Option 2'] })
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
   options?: string[];
 
   @ApiPropertyOptional({ example: true })
@@ -45,15 +47,14 @@ export class VacancyQuestionDto {
   @IsBoolean()
   is_required?: boolean;
 
-  @ApiProperty({ example: 1 })
-  @IsNumber()
-  order!: number;
-
-  // entity had it but not here
   @ApiPropertyOptional({ example: false })
   @IsOptional()
   @IsBoolean()
   allow_multiple_selection?: boolean;
+
+  @ApiProperty({ example: 1 })
+  @IsNumber()
+  order!: number;
 }
 
 export class CreateVacancyDto {
