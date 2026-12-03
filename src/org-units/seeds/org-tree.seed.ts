@@ -23,19 +23,22 @@ const SOCIETIES_CONFIG: SocietySeedConfig[] = [
     code: 'RAS',
     name: 'RAS IEEE CUSB',
     slug: 'ras-ieee-cusb',
-    description: 'Robotics and Automation Society - IEEE Cairo University Student Branch',
+    description:
+      'Robotics and Automation Society - IEEE Cairo University Student Branch',
   },
   {
     code: 'PES',
     name: 'PES IEEE CUSB',
     slug: 'pes-ieee-cusb',
-    description: 'Power and Energy Society - IEEE Cairo University Student Branch',
+    description:
+      'Power and Energy Society - IEEE Cairo University Student Branch',
   },
   {
     code: 'EMBS',
     name: 'EMBS IEEE CUSB',
     slug: 'embs-ieee-cusb',
-    description: 'Engineering in Medicine and Biology Society - IEEE Cairo University Student Branch',
+    description:
+      'Engineering in Medicine and Biology Society - IEEE Cairo University Student Branch',
   },
 ];
 
@@ -47,17 +50,24 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function resolveSocietyCode(committee: Committee): 'CS' | 'RAS' | 'PES' | 'EMBS' {
-  const haystack = `${committee.name ?? ''} ${committee.about ?? ''}`.toLowerCase();
+function resolveSocietyCode(
+  committee: Committee,
+): 'CS' | 'RAS' | 'PES' | 'EMBS' {
+  const text = `${committee.name} ${committee.about ?? ''}`;
 
-  for (const soc of SOCIETIES_CONFIG) {
-    const codeRegex = new RegExp(`\\b${soc.code.toLowerCase()}\\b`, 'i');
-    if (codeRegex.test(haystack)) {
-      return soc.code;
-    }
+  const matches = SOCIETIES_CONFIG.filter(({ code }) =>
+    new RegExp(`\\b${code}\\b`, 'i').test(text),
+  );
+
+  if (matches.length !== 1) {
+    throw new Error(
+      `Expected exactly one society for committee "${committee.name}", found: ${
+        matches.map((s) => s.code).join(', ') || 'none'
+      }`,
+    );
   }
 
-  return 'CS';
+  return matches[0].code;
 }
 
 export async function seedOrgTree(dataSource: DataSource): Promise<void> {
@@ -82,7 +92,9 @@ export async function seedOrgTree(dataSource: DataSource): Promise<void> {
       branch = await orgUnitRepo.save(branch);
       console.log(`[Seed] Created root branch: ${branch.name} (${branch.id})`);
     } else {
-      console.log(`[Seed] Root branch already exists: ${branch.name} (${branch.id})`);
+      console.log(
+        `[Seed] Root branch already exists: ${branch.name} (${branch.id})`,
+      );
     }
 
     // 2. Seed the 4 Societies (depth = 2)
@@ -96,7 +108,9 @@ export async function seedOrgTree(dataSource: DataSource): Promise<void> {
 
       if (society && society.orgUnit) {
         societyOrgUnitMap.set(cfg.code, society.orgUnit);
-        console.log(`[Seed] Society already exists: ${cfg.code} (${society.orgUnit.id})`);
+        console.log(
+          `[Seed] Society already exists: ${cfg.code} (${society.orgUnit.id})`,
+        );
         continue;
       }
 
@@ -125,7 +139,9 @@ export async function seedOrgTree(dataSource: DataSource): Promise<void> {
       }
 
       societyOrgUnitMap.set(cfg.code, societyUnit);
-      console.log(`[Seed] Created society: ${cfg.code} -> OrgUnit (${societyUnit.id})`);
+      console.log(
+        `[Seed] Created society: ${cfg.code} -> OrgUnit (${societyUnit.id})`,
+      );
     }
 
     // 3. Map every existing committee to a Committee OrgUnit (depth = 3)
@@ -133,19 +149,39 @@ export async function seedOrgTree(dataSource: DataSource): Promise<void> {
     let newlyMappedCount = 0;
 
     for (const committee of committees) {
+      const societyCode = resolveSocietyCode(committee);
+      const societyOrgUnit = societyOrgUnitMap.get(societyCode);
+
+      if (!societyOrgUnit) {
+        throw new Error(`Missing OrgUnit for society: ${societyCode}`);
+      }
+
+      // Validate existing mappings
       if (committee.org_unit_id) {
-        console.log(
-          `[Seed] Committee "${committee.name}" already mapped -> ${committee.org_unit_id}`,
-        );
+        const existingOrgUnit = await orgUnitRepo.findOne({
+          where: { id: committee.org_unit_id },
+        });
+
+        if (
+          !existingOrgUnit ||
+          existingOrgUnit.type !== OrgUnitType.COMMITTEE ||
+          existingOrgUnit.parent_id !== societyOrgUnit.id ||
+          existingOrgUnit.depth !== 3
+        ) {
+          throw new Error(
+            `Invalid OrgUnit mapping for committee "${committee.name}"`,
+          );
+        }
+
+        console.log(`[Seed] Committee already mapped: ${committee.name}`);
         continue;
       }
 
-      const targetSocietyCode = resolveSocietyCode(committee);
-      const parentSocietyUnit = societyOrgUnitMap.get(targetSocietyCode)!;
-
+      // Create mapping for unmapped committees
       const baseSlug = `committee-${slugify(committee.name || committee.id)}`;
       let uniqueSlug = baseSlug;
       let counter = 1;
+
       while (await orgUnitRepo.findOne({ where: { slug: uniqueSlug } })) {
         uniqueSlug = `${baseSlug}-${counter++}`;
       }
@@ -154,9 +190,10 @@ export async function seedOrgTree(dataSource: DataSource): Promise<void> {
         name: committee.name,
         slug: uniqueSlug,
         type: OrgUnitType.COMMITTEE,
-        parent_id: parentSocietyUnit.id,
+        parent_id: societyOrgUnit.id,
         depth: 3,
       });
+
       const savedUnit = await orgUnitRepo.save(committeeUnit);
 
       await committeeRepo.update(committee.id, {
@@ -164,11 +201,11 @@ export async function seedOrgTree(dataSource: DataSource): Promise<void> {
       });
 
       newlyMappedCount++;
+
       console.log(
-        `[Seed] Mapped committee "${committee.name}" -> ${targetSocietyCode} (${savedUnit.id})`,
+        `[Seed] Mapped committee "${committee.name}" -> ${societyCode} (${savedUnit.id})`,
       );
     }
-
     // 4. Verify every existing committee maps to a unit
     const unmappedCount = await committeeRepo
       .createQueryBuilder('c')
