@@ -18,8 +18,6 @@ const user_example = {
   phone: '+201204878505',
   verified_email: true,
   created_at: '2026-11-29T15:28:26.798Z',
-  // github_id: null,
-  // google_id: null,
 };
 
 export const get_current_user_swagger = {
@@ -52,7 +50,10 @@ export const login_swagger = {
   operation: {
     summary: 'User login',
     description:
-      'Authenticate user and receive access token. Refresh token is set as httpOnly cookie.',
+      'Authenticate user using email/username and password. ' +
+      'An access token is returned and the refresh token is set as an httpOnly cookie. ' +
+      'If the email is not verified, a verification OTP is automatically generated ' +
+      'and sent to the user email. Login is denied until email verification is completed.',
   },
 
   responses: {
@@ -61,8 +62,7 @@ export const login_swagger = {
       schema: {
         example: {
           data: {
-            access_token:
-              'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImQxMDJkYWRjLTBiMTctNGU4My04MTJiLTAwMTAzYjYwNmExZiIsImlhdCI6MTc1ODE0Nzg2OSwiZXhwIjoxNzU4MTUxNDY5fQ.DV3oA5Fn-cj-KHrGcafGaoWGyvYFx4N50L9Ke4_n6OU',
+            access_token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
             user: {
               ...user_example,
             },
@@ -77,20 +77,21 @@ export const login_swagger = {
           schema: {
             type: 'string',
             example:
-              'refresh_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...; HttpOnly; Secure; SameSite=Strict',
+              'refresh_token=eyJhbGciOiJIUzI1NiIs...; HttpOnly; Secure; SameSite=None',
           },
         },
       },
     },
+
     emailNotVerified: {
       description:
-        'Login denied because the user email has not been verified. The frontend should redirect the user to the OTP verification page.',
+        'Email is not verified. A verification OTP is sent automatically.',
       schema: {
         example: {
-          statusCode: 403,
           message: ERROR_MESSAGES.EMAIL_NOT_VERIFIED,
           code: 'EMAIL_NOT_VERIFIED',
           email: 'student@example.com',
+          error: 'Email not verified',
         },
       },
     },
@@ -101,7 +102,7 @@ export const register_swagger = {
   operation: {
     summary: 'User registration',
     description:
-      'Register a new user with email, username, name, faculty, university, academic year, major, password, and an optional CV document.',
+      'Register a new user with email, username, name, faculty, university, academic year, major, password, and an optional CV document. Email verification is required before login.',
   },
   body: {
     schema: {
@@ -174,7 +175,8 @@ export const logout_swagger = {
 export const generate_otp_swagger = {
   operation: {
     summary: 'Generate OTP',
-    description: 'Generate and send OTP code to user email for verification.',
+    description:
+      'Generate and send an OTP code to the user email for verification.',
   },
   responses: {
     success: {
@@ -212,7 +214,9 @@ export const verify_otp_swagger = {
 export const send_email_otp_swagger = {
   operation: {
     summary: 'Send email verification OTP',
-    description: 'Send OTP code to verify user email address.',
+    description:
+      'Generate and send a six-digit OTP to verify the user email address. ' +
+      'No authentication is required. Only unverified accounts can request an OTP.',
   },
   responses: {
     success: {
@@ -231,7 +235,9 @@ export const send_email_otp_swagger = {
 export const verify_email_otp_swagger = {
   operation: {
     summary: 'Verify email OTP',
-    description: 'Verify OTP code to confirm email address.',
+    description:
+      'Verify the six-digit OTP using the email address and OTP code. ' +
+      'On successful verification, the user email is marked as verified.',
   },
   responses: {
     success: {
@@ -250,7 +256,9 @@ export const verify_email_otp_swagger = {
 export const send_password_reset_otp_swagger = {
   operation: {
     summary: 'Send password reset OTP',
-    description: 'Send OTP code for password reset.',
+    description:
+      'Generate and send an OTP code for password reset. ' +
+      'The response does not reveal whether the email address exists.',
   },
   responses: {
     success: {
@@ -269,7 +277,7 @@ export const send_password_reset_otp_swagger = {
 export const reset_password_swagger = {
   operation: {
     summary: 'Reset password with OTP',
-    description: 'Verify OTP and reset the user password.',
+    description: 'Verify the password reset OTP and update the user password.',
   },
   responses: {
     success: {
@@ -288,7 +296,8 @@ export const reset_password_swagger = {
 export const change_password_swagger = {
   operation: {
     summary: 'Change password',
-    description: 'Change the current user password using the old password.',
+    description:
+      'Change the current authenticated user password using the old password.',
   },
   responses: {
     success: {
@@ -308,7 +317,7 @@ export const refresh_token_swagger = {
   operation: {
     summary: 'Refresh access token',
     description:
-      'Issue a new access token using the refresh token cookie (credentials required).',
+      'Issue a new access token using the refresh token stored in the httpOnly cookie. Credentials are required.',
   },
   responses: {
     success: {
@@ -316,8 +325,7 @@ export const refresh_token_swagger = {
       schema: {
         example: {
           data: {
-            access_token:
-              'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImQxMDJkYWRjLTBiMTctNGU4My04MTJiLTAwMTAzYjYwNmExZiIsImlhdCI6MTc1ODE0Nzg2OSwiZXhwIjoxNzU4MTUxNDY5fQ.DV3oA5Fn-cj-KHrGcafGaoWGyvYFx4N50L9Ke4_n6OU',
+            access_token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
           },
           count: 1,
           message: SUCCESS_MESSAGES.NEW_ACCESS_TOKEN,
@@ -325,7 +333,7 @@ export const refresh_token_swagger = {
       },
       headers: {
         'Set-Cookie': {
-          description: 'Requires refresh_token HttpOnly cookie',
+          description: 'Requires the refresh_token HttpOnly cookie',
           schema: {
             type: 'string',
           },

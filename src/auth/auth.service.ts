@@ -181,10 +181,13 @@ export class AuthService {
     }
 
     if (!user.verified_email) {
+      await this.generateOtp(user.email, AuthOtpPurpose.EmailVerification);
+
       throw new ForbiddenException({
         message: ERROR_MESSAGES.EMAIL_NOT_VERIFIED,
         code: 'EMAIL_NOT_VERIFIED',
         email: user.email,
+        error: 'Email not verified',
       });
     }
 
