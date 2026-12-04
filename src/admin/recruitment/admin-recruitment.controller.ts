@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { SuperAdminGuard } from 'src/auth/guards/super-admin.guard';
 import {
   Req,
   Controller,
@@ -14,6 +15,7 @@ import {
   ClassSerializerInterceptor,
   Delete,
   UploadedFile,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -144,6 +146,9 @@ export class AdminRecruitmentController {
   }
 
   @Get('vacancies/:id/applications/export/excel')
+  @ApiProduces(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
   @ApiOperation(admin_export_applications_swagger.operation)
   @ApiOkResponse(admin_export_applications_swagger.responses.success)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.VACANCY_NOT_FOUND)
@@ -152,24 +157,27 @@ export class AdminRecruitmentController {
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
   async exportApplicationsToExcel(
     @Param('id', ParseUUIDPipe) vacancyId: string,
     @Res() res: Response,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('search') search?: string,
   ) {
     const file = await this.adminRecruitmentService.exportApplicationsToExcel(
       vacancyId,
       startDate,
       endDate,
+      search,
     );
 
     res.set({
       'Content-Type':
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${file.fileName}"`,
+      'Content-Disposition': `attachment; filename="${file.fileName}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+      'Cache-Control': 'no-store', // always the latest data
     });
-
     res.send(file.fileBuffer);
   }
 
@@ -242,6 +250,7 @@ export class AdminRecruitmentController {
   }
 
   @Get('file/download')
+  @UseGuards(SuperAdminGuard)
   @ApiOperation({ summary: 'Download/View an application file' })
   @ApiOkResponse({ description: 'File downloaded successfully' })
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
