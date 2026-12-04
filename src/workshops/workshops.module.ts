@@ -7,9 +7,11 @@ import { WorkshopImage } from './entities/workshop-image.entity';
 import { WorkshopSession } from './entities/workshop-session.entity';
 import { SessionAttendance } from './entities/session-attendance.entity';
 import { InstructorsController } from './instructors.controller';
+import { InstructorRepository } from './instructors.repository';
 import { InstructorsService } from './instructors.service';
 import { WorkshopsController } from './workshops.controller';
 import { WorkshopsService } from './workshops.service';
+import { WorkshopsRepository } from './workshops.repository';
 
 @Module({
   imports: [
@@ -23,7 +25,7 @@ import { WorkshopsService } from './workshops.service';
     ]),
   ],
   controllers: [InstructorsController, WorkshopsController],
-  providers: [InstructorsService, WorkshopsService],
-  exports: [InstructorsService, WorkshopsService],
+  providers: [InstructorsService, WorkshopsService, WorkshopsRepository,InstructorRepository],
+  exports: [InstructorsService, WorkshopsService, WorkshopsRepository,InstructorRepository],
 })
 export class WorkshopsModule {}
