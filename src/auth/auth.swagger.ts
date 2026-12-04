@@ -85,12 +85,15 @@ export const login_swagger = {
 
     emailNotVerified: {
       description:
-        'Email is not verified. A verification OTP is sent automatically.',
+        'Email is not verified. A verification OTP is sent automatically; ' +
+        '`otp_sent` is false when it could not be sent (e.g. rate limit), ' +
+        'in which case the client should offer "Resend code".',
       schema: {
         example: {
           message: ERROR_MESSAGES.EMAIL_NOT_VERIFIED,
           code: 'EMAIL_NOT_VERIFIED',
           email: 'student@example.com',
+          otp_sent: true,
           error: 'Email not verified',
         },
       },

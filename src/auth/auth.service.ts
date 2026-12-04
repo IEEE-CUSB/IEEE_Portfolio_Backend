@@ -181,12 +181,26 @@ export class AuthService {
     }
 
     if (!user.verified_email) {
-      await this.generateOtp(user.email, AuthOtpPurpose.EmailVerification);
+      // Always answer with EMAIL_NOT_VERIFIED so the client can show the
+      // verification step, even if a new code could not be sent right now
+      // (send rate limit reached, mail provider error). The user can still
+      // use a code that was sent earlier or request a new one later.
+      let otp_sent = true;
+      try {
+        await this.generateOtp(user.email, AuthOtpPurpose.EmailVerification);
+      } catch (error) {
+        otp_sent = false;
+        console.error(
+          `Could not send verification OTP on login for user ${user.id}:`,
+          error,
+        );
+      }
 
       throw new ForbiddenException({
         message: ERROR_MESSAGES.EMAIL_NOT_VERIFIED,
         code: 'EMAIL_NOT_VERIFIED',
         email: user.email,
+        otp_sent,
         error: 'Email not verified',
       });
     }
@@ -622,8 +636,14 @@ export class AuthService {
     const user = await this.user_repository.findByEmail(email);
 
     if (user) {
-      if (!user.google_id) {
-        await this.user_repository.update(user.id, { google_id });
+      // Google has confirmed this email address, so link the account and
+      // mark the email as verified if it was not already.
+      const updates: Partial<User> = {};
+      if (!user.google_id) updates.google_id = google_id;
+      if (!user.verified_email) updates.verified_email = true;
+      if (Object.keys(updates).length > 0) {
+        await this.user_repository.update(user.id, updates);
+        Object.assign(user, updates);
       }
       //login
       const { access_token, refresh_token } = await this.generateTokens(
