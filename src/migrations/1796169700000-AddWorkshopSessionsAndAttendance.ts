@@ -85,11 +85,19 @@ export class AddWorkshopSessionsAndAttendance1796169700000 implements MigrationI
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TRIGGER IF EXISTS "trg_session_attendance_check_workshop" ON "session_attendance"`);
-    await queryRunner.query(`DROP FUNCTION IF EXISTS "session_attendance_check_workshop"()`);
+    await queryRunner.query(
+      `DROP TRIGGER IF EXISTS "trg_session_attendance_check_workshop" ON "session_attendance"`,
+    );
+    await queryRunner.query(
+      `DROP FUNCTION IF EXISTS "session_attendance_check_workshop"()`,
+    );
     await queryRunner.query(`DROP TABLE "session_attendance"`);
-    await queryRunner.query(`DROP TYPE "public"."session_attendance_status_enum"`);
+    await queryRunner.query(
+      `DROP TYPE "public"."session_attendance_status_enum"`,
+    );
     await queryRunner.query(`DROP TABLE "workshop_sessions"`);
-    await queryRunner.query(`DROP TYPE "public"."workshop_sessions_status_enum"`);
+    await queryRunner.query(
+      `DROP TYPE "public"."workshop_sessions_status_enum"`,
+    );
   }
 }

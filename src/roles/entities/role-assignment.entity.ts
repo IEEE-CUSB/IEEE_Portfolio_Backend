@@ -11,6 +11,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { Role } from './role.entity';
+import { OrgUnit } from '../../org-units/entities/org-unit.entity';
 
 /**
  * "User X holds role R at org unit U", optionally for every unit below U and
@@ -27,10 +28,10 @@ import { Role } from './role.entity';
  * A category in use can't have its type changed	Trigger on categories *    (needs other tables, so a trigger enforces it)
  */
 @Entity('role_assignments')
-@Check(
-  'CHK_role_assignments_category_inherit',
-  `"category_id" IS NULL OR "inherit_down" = true`,
-)
+// @Check(
+//   'CHK_role_assignments_category_inherit',
+//   `"category_id" IS NULL OR "inherit_down" = true`,
+// )
 @Check(
   'CHK_role_assignments_dates', //constraint in sql
   `"ends_at" IS NULL OR "ends_at" > "starts_at"`,
@@ -61,10 +62,12 @@ export class RoleAssignment {
    */
   @Column('uuid')
   org_unit_id!: string;
-  // commented until org_unit entity is created
-  // @ManyToOne(()=>OrgUnit,{nullable:false,onDelete:'CASCADE'})
-  // @JoinColumn({name:'org_unit_id'})
-  // org_unit!: OrgUnit;
+  @ManyToOne(() => OrgUnit, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'org_unit_id',
+    foreignKeyConstraintName: 'FK_role_assignments_org_unit',
+  })
+  org_unit!: OrgUnit;
 
   /** true = also covers every descendant unit (society -> its committees). */
   @Column({ type: 'boolean', default: false })
