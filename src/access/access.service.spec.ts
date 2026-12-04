@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe } from 'node:test';
 import { AccessInvalidationService } from './access-invalidation.service';
 import { AccessService } from './access.service';
 import { FakeCache, FakeRepository } from './test/fakes';
+import { OrgUnitType } from '../org-units/entities/org-unit.entity';
 
 const P = 'workshop:update';
 
@@ -22,7 +23,7 @@ afterEach(() => jest.useRealTimers());
 const reach = async (user: string) =>
   (await access.accessibleUnitIds(user, P)).sort();
 const addCommittee = (id: string, parentId: string) =>
-  repo.units.push({ id, type: 'COMMITTEE', parentId });
+  repo.units.push({ id, type: OrgUnitType.COMMITTEE, parentId });
 
 describe('scope', () => {
   it('in scope: allows on the assigned unit', async () => {

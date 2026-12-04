@@ -1,3 +1,4 @@
+import { OrgUnitType } from 'src/org-units/entities/org-unit.entity';
 import { AssignmentRecord, ResolvedGrant, UnitNode } from './access.types';
 
 export type UnitIndex = ReadonlyMap<string, UnitNode>;
@@ -19,7 +20,11 @@ export function selfAndAncestorIds(unitId: string, units: UnitIndex): string[] {
 // separates the societies from the branch, except for the super admin
 function canInheritFromParent(parent: UnitNode, child: UnitNode): boolean {
   // Branch-level assignments must not inherit into societies.
-  if (parent.type === 'branch' && child.type === 'society') {
+
+  if (
+    parent.type === OrgUnitType.BRANCH &&
+    child.type === OrgUnitType.SOCIETY
+  ) {
     return false;
   }
 
