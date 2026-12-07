@@ -20,6 +20,7 @@ import {
   ApiOperation,
   ApiTags,
   ApiConsumes,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import {
   ApiBadRequestErrorResponse,
@@ -62,6 +63,8 @@ import { AuthGuard } from '@nestjs/passport';
 import { User } from 'src/users/entities/user.entity';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { EmailOtpDTO } from './dto/email-otp.dto';
+import { plainToInstance } from 'class-transformer';
+import { UserResponseDto } from 'src/users/dto/user-response.dto';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -99,16 +102,19 @@ export class AuthController {
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.AUTH_ME)
-  async getCurrentUser(@Req() req: Request & { user: User }) {
-    return req.user;
+  getCurrentUser(@Req() req: Request & { user: User }) {
+    return plainToInstance(UserResponseDto, req.user, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @ApiOperation(login_swagger.operation)
   @ApiBody({ type: LoginDTO })
   @ApiOkResponse(login_swagger.responses.success)
-  @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.WRONG_PASSWORD)
-  @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
-  @ApiForbiddenErrorResponse(ERROR_MESSAGES.EMAIL_NOT_VERIFIED)
+  @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.WRONG_CREDENTIALS)
+  @ApiForbiddenResponse(login_swagger.responses.emailNotVerified)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_REQUESTS)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.LOGGED_IN)
   @Post('login')
   async login(
@@ -119,7 +125,13 @@ export class AuthController {
       await this.auth_service.login(login_dto);
 
     this.httpOnlyRefreshToken(response, refresh_token);
-    return { access_token, user };
+
+    return {
+      access_token,
+      user: plainToInstance(UserResponseDto, user, {
+        excludeExtraneousValues: true,
+      }),
+    };
   }
 
   @ApiOperation(register_swagger.operation)
@@ -137,7 +149,11 @@ export class AuthController {
     @Body() registerDto: RegisterDTO,
     @UploadedFile() cv?: Express.Multer.File,
   ) {
-    return this.auth_service.register(registerDto, cv);
+    const user = await this.auth_service.register(registerDto, cv);
+
+    return plainToInstance(UserResponseDto, user, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @ApiOperation(logout_swagger.operation)
@@ -193,21 +209,20 @@ export class AuthController {
   @ApiBody({ type: GenerateOtpDTO })
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.ACCOUNT_ALREADY_VERIFIED)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_REQUESTS)
   @ResponseMessage(SUCCESS_MESSAGES.OTP_GENERATED)
   @Post('otp/email/send')
   async sendEmailOtp(@Body() dto: GenerateOtpDTO) {
     return this.auth_service.sendEmailOtp(dto.email);
   }
 
-  @ApiOperation({
-    summary: 'Verify email OTP',
-    description:
-      'Verify the email OTP using email + OTP. No authentication required. ' +
-      'Intended for post-registration flow before a JWT is issued.',
-  })
+  @ApiOperation(verify_email_otp_swagger.operation)
+  @ApiBody({ type: EmailOtpDTO })
+  @ApiOkResponse(verify_email_otp_swagger.responses.success)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
-  @ResponseMessage(SUCCESS_MESSAGES.EMAIL_VERIFIED)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @Patch('otp/email/verify')
   async verifyEmailOtp(@Body() email_otp_dto: EmailOtpDTO) {
     return this.auth_service.verifyEmailOtp(
@@ -216,11 +231,13 @@ export class AuthController {
     );
   }
 
-  @ApiOperation(send_password_reset_otp_swagger.operation)
+  @ApiOperation(send_email_otp_swagger.operation)
   @ApiBody({ type: GenerateOtpDTO })
-  @ApiOkResponse(send_password_reset_otp_swagger.responses.success)
+  @ApiOkResponse(send_email_otp_swagger.responses.success)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
-  @ResponseMessage(SUCCESS_MESSAGES.PASSWORD_RESET_OTP_SENT)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.ACCOUNT_ALREADY_VERIFIED)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_REQUESTS)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @Post('otp/password/send')
   async sendPasswordResetOtp(@Body() generate_otp_dto: GenerateOtpDTO) {
     const result = await this.auth_service.sendPasswordResetOtp(
@@ -235,7 +252,7 @@ export class AuthController {
       'Verifies the OTP without consuming it, allowing frontend to proceed to password input.',
   })
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
-  @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS)
   @Post('otp/password/check')
   async checkPasswordResetOtp(@Body() email_otp_dto: EmailOtpDTO) {
     return this.auth_service.checkPasswordResetOtp(
@@ -247,8 +264,8 @@ export class AuthController {
   @ApiOperation(reset_password_swagger.operation)
   @ApiBody({ type: ResetPasswordDTO })
   @ApiOkResponse(reset_password_swagger.responses.success)
-  @ApiNotFoundErrorResponse(ERROR_MESSAGES.USER_NOT_FOUND)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.PASSWORD_CONFIRMATION_MISMATCH)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.NEW_PASSWORD_SAME_AS_OLD)
   @ResponseMessage(SUCCESS_MESSAGES.PASSWORD_RESET)

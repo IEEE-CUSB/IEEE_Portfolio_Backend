@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { existsSync, readFileSync } from 'fs';
+import { OrgUnit } from '../org-units/entities/org-unit.entity';
+import { Society } from '../org-units/entities/society.entity';
 
 @Module({
   imports: [
@@ -33,7 +35,7 @@ import { existsSync, readFileSync } from 'fs';
           port: config_service.get<number>('POSTGRES_PORT'),
           synchronize: false, // Using migrations instead
           autoLoadEntities: true,
-
+          entities: [OrgUnit, Society],
           ssl,
         };
       },
