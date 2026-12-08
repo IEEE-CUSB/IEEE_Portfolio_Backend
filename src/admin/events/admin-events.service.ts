@@ -86,79 +86,79 @@ export class AdminEventsService {
     }
   }
 
-  async create(createEventDto: CreateEventDto, currentUser: User) {
-    const { questions, ...fields } = createEventDto;
+  async create(dto: CreateEventDto, currentUser: User) {
+    const { questions, ...fields } = dto;
 
     const start_time = new Date(fields.start_time);
     const end_time = new Date(fields.end_time);
     const registration_deadline = new Date(fields.registration_deadline);
-
     this.validateEventTimes(start_time, end_time, registration_deadline);
 
-    const event = this.eventsRepository.create({
-      ...fields,
-      image_url: null,
-      image_public_id: null,
-      start_time,
-      end_time,
-      registration_deadline,
-      created_by: currentUser.id,
+    // add transaction to make everything atomic
+    const id = await this.dataSource.transaction(async (m) => {
+      const saved = await m.save(
+        m.create(Event, {
+          ...fields,
+          image_url: null,
+          image_public_id: null,
+          start_time,
+          end_time,
+          registration_deadline,
+          created_by: currentUser.id,
+        }),
+      );
+      if (questions?.length) {
+        await syncQuestions(
+          m.getRepository(EventQuestion),
+          'event_id',
+          saved.id,
+          questions,
+        );
+      }
+      return saved.id;
     });
 
-    // return this.eventsRepository.save(event);
-    const saved = await this.eventsRepository.save(event);
-    if (questions?.length)
-      await syncQuestions(
-        this.questionsRepository,
-        'event_id',
-        saved.id,
-        questions,
-      );
     return this.eventsRepository.findOne({
-      where: { id: saved.id },
+      where: { id },
       relations: ['questions'],
     });
   }
 
-  async update(id: string, updateEventDto: UpdateEventDto) {
-    const { questions, ...fields } = updateEventDto;
+  async update(id: string, dto: UpdateEventDto) {
+    const { questions, start_time, end_time, registration_deadline, ...rest } =
+      dto;
 
-    const event = await this.eventsRepository.preload({
-      id,
-      ...fields,
-      start_time: updateEventDto.start_time
-        ? new Date(updateEventDto.start_time)
-        : undefined,
-      end_time: updateEventDto.end_time
-        ? new Date(updateEventDto.end_time)
-        : undefined,
-      registration_deadline: updateEventDto.registration_deadline
-        ? new Date(updateEventDto.registration_deadline)
-        : undefined,
+    const event = await this.eventsRepository.findOne({ where: { id } });
+    if (!event) throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
+
+    Object.assign(event, rest); // no questions, no date strings
+    if (start_time) event.start_time = new Date(start_time);
+    if (end_time) event.end_time = new Date(end_time);
+    if (registration_deadline)
+      event.registration_deadline = new Date(registration_deadline);
+
+    this.validateEventTimes(
+      event.start_time,
+      event.end_time,
+      event.registration_deadline,
+    );
+
+    await this.dataSource.transaction(async (m) => {
+      await m.save(event);
+      if (questions !== undefined) {
+        await syncQuestions(
+          m.getRepository(EventQuestion),
+          'event_id',
+          id,
+          questions,
+        );
+      }
     });
 
-    if (!event) {
-      throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
-    }
-
-    Object.assign(event, updateEventDto);
-
-    if (event.start_time && event.end_time && event.registration_deadline) {
-      this.validateEventTimes(
-        event.start_time,
-        event.end_time,
-        event.registration_deadline,
-      );
-    }
-
-    // const savedEvent = await this.eventsRepository.save(event);
-    // return savedEvent;
-
-    Object.assign(event, fields); // <- was `dto`; this line would leak `questions`
-    const saved = await this.eventsRepository.save(event);
-    if (questions !== undefined)
-      await syncQuestions(this.questionsRepository, 'event_id', id, questions);
-    return saved;
+    return this.eventsRepository.findOne({
+      where: { id },
+      relations: ['questions'],
+    });
   }
 
   // we have image for the event, in that case that is the primary image if the frontend wants to display only one

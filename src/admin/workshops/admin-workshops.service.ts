@@ -55,8 +55,8 @@ export class AdminWorkshopsService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly mediaService: MediaService,
-    @InjectRepository(WorkshopQuestion)
-    private readonly questionsRepository: Repository<WorkshopQuestion>,
+    // @InjectRepository(WorkshopQuestion)
+    // private readonly questionsRepository: Repository<WorkshopQuestion>,
 
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
@@ -114,30 +114,32 @@ export class AdminWorkshopsService {
       }
     }
 
-    const workshop = this.workshopsRepository.create({
-      ...rest,
-      instructors,
-      image_url: null,
-      image_public_id: null,
-      start_time,
-      end_time,
-      registration_deadline,
-      created_by: currentUser.id,
+    const id = await this.dataSource.transaction(async (m) => {
+      const saved = await m.save(
+        m.create(Workshop, {
+          ...rest,
+          instructors,
+          image_url: null,
+          image_public_id: null,
+          start_time,
+          end_time,
+          registration_deadline,
+          created_by: currentUser.id,
+        }),
+      );
+      if (questions?.length) {
+        await syncQuestions(
+          m.getRepository(WorkshopQuestion),
+          'workshop_id',
+          saved.id,
+          questions,
+        );
+      }
+      return saved.id;
     });
 
-    const saved = await this.workshopsRepository.save(workshop);
-
-    if (questions?.length) {
-      await syncQuestions(
-        this.questionsRepository,
-        'workshop_id',
-        saved.id,
-        questions,
-      );
-    }
-
     return this.workshopsRepository.findOne({
-      where: { id: saved.id },
+      where: { id },
       relations: ['instructors', 'questions'],
     });
   }
@@ -147,7 +149,8 @@ export class AdminWorkshopsService {
 
     const workshop = await this.workshopsRepository.findOne({
       where: { id },
-      relations: ['instructors', 'questions'],
+      // don't load questions so TypeORM doesn't try to manage that relation when saving
+      relations: ['instructors'],
     });
 
     if (!workshop) {
@@ -195,16 +198,17 @@ export class AdminWorkshopsService {
       workshop.registration_deadline,
     );
 
-    await this.workshopsRepository.save(workshop);
-
-    if (questions !== undefined) {
-      await syncQuestions(
-        this.questionsRepository,
-        'workshop_id',
-        id,
-        questions,
-      );
-    }
+    await this.dataSource.transaction(async (m) => {
+      await m.save(workshop);
+      if (questions !== undefined) {
+        await syncQuestions(
+          m.getRepository(WorkshopQuestion),
+          'workshop_id',
+          id,
+          questions,
+        );
+      }
+    });
 
     return this.workshopsRepository.findOne({
       where: { id },
