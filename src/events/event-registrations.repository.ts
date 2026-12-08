@@ -6,16 +6,16 @@ import {
   EventRegistrationStatus,
 } from './entities/event-registration.entity';
 
-/** Statuses that take up one of the event's capacity spots. */
-const SPOT_HOLDING_STATUSES = [
-  EventRegistrationStatus.REGISTERED,
+/** Statuses that consume event capacity. */
+const SEAT_TAKING_STATUSES = [
+  EventRegistrationStatus.ACCEPTED,
   EventRegistrationStatus.ATTENDED,
 ];
 
-/** Statuses that mean the user is still signed up (including the waitlist). */
+/** Statuses that indicate an active registration. */
 const ACTIVE_STATUSES = [
-  ...SPOT_HOLDING_STATUSES,
-  EventRegistrationStatus.WAITLISTED,
+  ...SEAT_TAKING_STATUSES,
+  EventRegistrationStatus.PENDING,
 ];
 
 @Injectable()
@@ -25,14 +25,17 @@ export class EventRegistrationsRepository {
     private readonly registrationsRepository: Repository<EventRegistration>,
   ) {}
 
-  /** Number of registrations currently holding a spot (registered or attended). */
+  /** Number of registrations currently consuming event capacity. */
   async countSpotHolding(eventId: string): Promise<number> {
     return this.registrationsRepository.count({
-      where: { event_id: eventId, status: In(SPOT_HOLDING_STATUSES) },
+      where: {
+        event_id: eventId,
+        status: In(SEAT_TAKING_STATUSES),
+      },
     });
   }
 
-  /** The user's non-cancelled registration for the event, if any. */
+  /** The user's active registration, if any. */
   async findActiveForUser(
     eventId: string,
     userId: string,
@@ -46,23 +49,16 @@ export class EventRegistrationsRepository {
     });
   }
 
-  /** The user's registration for the event in any status (including cancelled). */
+  /** The user's registration in any status. */
   async findByEventAndUser(
     eventId: string,
     userId: string,
   ): Promise<EventRegistration | null> {
     return this.registrationsRepository.findOne({
-      where: { event_id: eventId, user_id: userId },
-    });
-  }
-
-  /** The longest-waiting waitlisted registration for the event. */
-  async findOldestWaitlisted(
-    eventId: string,
-  ): Promise<EventRegistration | null> {
-    return this.registrationsRepository.findOne({
-      where: { event_id: eventId, status: EventRegistrationStatus.WAITLISTED },
-      order: { created_at: 'ASC' },
+      where: {
+        event_id: eventId,
+        user_id: userId,
+      },
     });
   }
 

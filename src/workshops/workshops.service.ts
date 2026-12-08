@@ -12,7 +12,7 @@ import { User } from 'src/users/entities/user.entity';
 import { RoleName } from 'src/roles/entities/role.entity';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { WorkshopsRepository } from './workshops.repository';
-import { validateAnswers } from 'src/common/utils/validate-answers';
+import { validateAnswers } from 'src/common/forms/validate-answers';
 
 @Injectable()
 export class WorkshopsService {

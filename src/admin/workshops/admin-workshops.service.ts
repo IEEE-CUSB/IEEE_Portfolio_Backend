@@ -22,8 +22,10 @@ import { resolveMediaFolder } from 'src/media/media.utils';
 import { syncQuestions } from 'src/common/forms/sync-questions';
 import { WorkshopQuestion } from 'src/workshops/entities/workshop-question.entity';
 import { MailService } from 'src/mail/mail.service';
-import { EventRegistration } from 'src/events/entities/event-registration.entity';
-import { canTransition } from 'src/common/registrations/registration-status';
+import {
+  canTransition,
+  RegistrationStatus,
+} from 'src/common/registrations/registration-status';
 
 const WORKSHOPS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
   'WORKSHOPS_PRIMARY_IMAGES_FILE_NAME',
@@ -546,8 +548,8 @@ export class AdminWorkshopsService {
     registration: WorkshopRegistration & {
       user?: { email?: string; name?: string };
     },
-    status: 'ACCEPTED' | 'REJECTED',
-    eventTitle: string,
+    status: RegistrationStatus,
+    workshopTitle: string,
     message?: string,
   ) {
     try {
@@ -556,12 +558,16 @@ export class AdminWorkshopsService {
         return;
       }
 
-      await this.mailService.sendEventRegistrationResultEmail(
+      await this.mailService.sendRegistrationResultEmail(
         registration.user.email,
         {
           name: registration.user.name,
-          decision: status === 'ACCEPTED' ? 'accepted' : 'rejected',
-          eventTitle,
+          decision:
+            status === WorkshopRegistrationStatus.ACCEPTED
+              ? 'accepted'
+              : 'rejected',
+          kind: 'workshop',
+          title: workshopTitle,
           message,
         },
       );

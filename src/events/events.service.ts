@@ -21,7 +21,7 @@ import { User } from 'src/users/entities/user.entity';
 import { RoleName } from 'src/roles/entities/role.entity';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 
-import { validateAnswers } from 'src/common/utils/validate-answers';
+import { validateAnswers } from 'src/common/forms/validate-answers';
 
 // Registrations that consume event capacity.
 const SEAT_TAKING = [
@@ -42,12 +42,9 @@ export class EventsService {
 
   // Capacity and user-specific registration information.
   private async enrichEventWithDetails(event: Event, currentUser?: User) {
-    const registeredCount = await this.registrationsRepository.count({
-      where: {
-        event_id: event.id,
-        status: In(SEAT_TAKING),
-      },
-    });
+    const registeredCount = await this.registrationsRepository.countSpotHolding(
+      event.id,
+    );
 
     const remainingSpots = event.capacity - registeredCount;
 
@@ -58,12 +55,10 @@ export class EventsService {
     };
 
     if (currentUser) {
-      const reg = await this.registrationsRepository.findOne({
-        where: {
-          event_id: event.id,
-          user_id: currentUser.id,
-        },
-      });
+      const reg = await this.registrationsRepository.findActiveForUser(
+        event.id,
+        currentUser.id,
+      );
 
       enrichedEvent.is_registered =
         !!reg &&

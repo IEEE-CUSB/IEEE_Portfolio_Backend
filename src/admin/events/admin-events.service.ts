@@ -486,13 +486,14 @@ export class AdminEventsService {
         return;
       }
 
-      await this.mailService.sendEventRegistrationResultEmail(
+      await this.mailService.sendRegistrationResultEmail(
         registration.user.email,
         {
           name: registration.user.name,
           decision:
             status === RegistrationStatus.ACCEPTED ? 'accepted' : 'rejected',
-          eventTitle,
+          kind: 'event',
+          title: eventTitle,
           message,
         },
       );

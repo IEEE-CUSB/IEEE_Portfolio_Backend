@@ -1,4 +1,4 @@
-import { QuestionType } from 'src/recruitment/entities/vacancy-question.entity';
+import { QuestionType } from '../../recruitment/entities/vacancy-question.entity';
 import { Event } from './event.entity';
 import {
   Column,

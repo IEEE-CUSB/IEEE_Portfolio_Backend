@@ -21,7 +21,7 @@ import { SessionAttendance } from './session-attendance.entity';
 //   ATTENDED = 'attended',
 // }
 
-import { RegistrationStatus } from 'src/common/registrations/registration-status';
+import { RegistrationStatus } from '../../common/registrations/registration-status';
 export { RegistrationStatus as WorkshopRegistrationStatus };
 
 @Entity('workshop_registrations')
