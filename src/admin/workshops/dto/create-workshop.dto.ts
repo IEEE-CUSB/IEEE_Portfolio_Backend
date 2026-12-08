@@ -20,6 +20,7 @@ import {
   CONTAINS_LETTERS_REGEX,
   IsHumanText,
 } from 'src/decorators/human-text.decorator';
+import { VacancyQuestionDto } from 'src/admin/recruitment/dto/create-vacancy.dto';
 
 export class WorkshopContentDto {
   @ApiProperty({ description: 'Section title', example: 'Introduction' })
@@ -68,7 +69,10 @@ export class CreateWorkshopDto {
   })
   description!: string;
 
-  @ApiProperty({ description: 'Category ID for the workshop', example: 'uuid-string' })
+  @ApiProperty({
+    description: 'Category ID for the workshop',
+    example: 'uuid-string',
+  })
   @IsUUID()
   @IsNotEmpty()
   category_id!: string;
@@ -141,8 +145,18 @@ export class CreateWorkshopDto {
   @IsOptional()
   instructor_ids?: string[];
 
-  @ApiPropertyOptional({ example: true, description: 'Whether the workshop is publicly visible' })
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Whether the workshop is publicly visible',
+  })
   @IsBoolean()
   @IsOptional()
   is_published?: boolean;
+
+  @ApiPropertyOptional({ type: () => [VacancyQuestionDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => VacancyQuestionDto)
+  questions?: VacancyQuestionDto[];
 }

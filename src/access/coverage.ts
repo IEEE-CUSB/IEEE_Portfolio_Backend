@@ -1,3 +1,4 @@
+import { OrgUnitType } from 'src/org-units/entities/org-unit.entity';
 import { AssignmentRecord, ResolvedGrant, UnitNode } from './access.types';
 
 export type UnitIndex = ReadonlyMap<string, UnitNode>;
@@ -16,12 +17,51 @@ export function selfAndAncestorIds(unitId: string, units: UnitIndex): string[] {
   return chain;
 }
 
+// separates the societies from the branch, except for the super admin
+function canInheritFromParent(parent: UnitNode, child: UnitNode): boolean {
+  // Branch-level assignments must not inherit into societies.
+
+  if (
+    parent.type === OrgUnitType.BRANCH &&
+    child.type === OrgUnitType.SOCIETY
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 /** Spec 4.2: the same unit, or a descendant of it when inherit_down is set. */
-export function covers(a: AssignmentRecord, unit: UnitNode, units: UnitIndex): boolean {
-  return (
-    unit.id === a.orgUnitId ||
-    (a.inheritDown && selfAndAncestorIds(unit.id, units).includes(a.orgUnitId))
-  );
+export function covers(
+  a: AssignmentRecord,
+  unit: UnitNode,
+  units: UnitIndex,
+): boolean {
+  if (unit.id === a.orgUnitId) {
+    return true;
+  }
+
+  if (!a.inheritDown) {
+    return false;
+  }
+
+  let current = unit;
+
+  while (current.parentId) {
+    const parent = units.get(current.parentId);
+
+    if (!parent || !canInheritFromParent(parent, current)) {
+      return false;
+    }
+
+    if (parent.id === a.orgUnitId) {
+      return true;
+    }
+
+    current = parent;
+  }
+
+  return false;
 }
 
 export function resolveGrants(
