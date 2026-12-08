@@ -108,6 +108,14 @@ export class WorkshopsController {
     return this.workshopsService.findOne(id, req.user);
   }
 
+  @Get(':id/questions')
+  @ApiOperation({ summary: 'Get registration questions for a workshop' })
+  @ApiOkResponse({ description: 'Questions retrieved successfully' })
+  @ApiNotFoundErrorResponse(ERROR_MESSAGES.WORKSHOP_NOT_FOUND)
+  getQuestions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.workshopsService.getQuestions(id);
+  }
+
   @UseGuards(AuthGuard('jwt'), CvUploadedGuard)
   @Post(':id/register')
   @ApiBearerAuth()

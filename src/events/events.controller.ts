@@ -107,6 +107,14 @@ export class EventsController {
     return this.eventsService.findOne(id, req.user);
   }
 
+  @Get(':id/questions')
+  @ApiOperation({ summary: 'Get registration questions for an event' })
+  @ApiOkResponse({ description: 'Questions retrieved successfully' })
+  @ApiNotFoundErrorResponse(ERROR_MESSAGES.EVENT_NOT_FOUND)
+  getQuestions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.eventsService.getQuestions(id);
+  }
+
   @UseGuards(AuthGuard('jwt'))
   @Post(':id/register')
   @ApiBearerAuth()

@@ -224,4 +224,13 @@ export class EventsService {
 
     return this.registrationsRepository.save(registration);
   }
+
+  async getQuestions(eventId: string) {
+    const event = await this.eventsRepository.findById(eventId);
+    if (!event) throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
+    return this.questionsRepository.find({
+      where: { event_id: eventId },
+      order: { order: 'ASC' },
+    });
+  }
 }

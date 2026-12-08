@@ -203,4 +203,11 @@ export class WorkshopsService {
     registration.status = WorkshopRegistrationStatus.CANCELLED;
     return this.workshopsRepository.saveRegistration(registration);
   }
+
+  async getQuestions(workshopId: string) {
+    const workshop = await this.workshopsRepository.findById(workshopId);
+    if (!workshop)
+      throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
+    return this.workshopsRepository.findQuestions(workshopId);
+  }
 }
