@@ -44,6 +44,8 @@ import {
   get_my_applications_swagger,
   revoke_application_swagger,
   export_shared_applications_swagger,
+  get_shared_applications_swagger,
+  get_shared_application_cv_swagger,
 } from './recruitment.swagger';
 import { ResponseMessage } from '../decorators/response-message.decorator';
 import type { Request, Response } from 'express';
@@ -97,13 +99,27 @@ export class RecruitmentController {
   }
 
   @Get('shared-applications/:token')
-  @ApiBearerAuth()
+  @ApiOperation(get_shared_applications_swagger.operation)
+  @ApiOkResponse(get_shared_applications_swagger.responses.success)
+  @ApiForbiddenErrorResponse(
+    'This application share link is invalid or expired',
+  )
+  @ApiNotFoundErrorResponse(ERROR_MESSAGES.VACANCY_NOT_FOUND)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
+  @ResponseMessage('Shared applications retrieved successfully')
   getSharedApplications(@Param('token') token: string) {
     return this.recruitmentService.getSharedApplications(token);
   }
 
   @Get('shared-applications/:token/:applicationId/cv')
-  @ApiBearerAuth()
+  @ApiOperation(get_shared_application_cv_swagger.operation)
+  @ApiProduces('application/pdf')
+  @ApiOkResponse(get_shared_application_cv_swagger.responses.success)
+  @ApiForbiddenErrorResponse(
+    'This application share link is invalid or expired',
+  )
+  @ApiNotFoundErrorResponse('Application or CV not found')
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   async getSharedApplicationCv(
     @Param('token') token: string,
     @Param('applicationId', ParseUUIDPipe) applicationId: string,
