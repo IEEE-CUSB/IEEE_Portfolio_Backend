@@ -4,6 +4,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -37,6 +38,7 @@ enum AuthOtpPurpose {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly REDIS_REFRESH_TOKEN_PREFIX =
     process.env.REDIS_REFRESH_TOKEN_PREFIX ?? RedisKeyPrefix.RefreshToken;
   private readonly REDIS_EMAIL_OTP_PREFIX =
@@ -181,12 +183,26 @@ export class AuthService {
     }
 
     if (!user.verified_email) {
-      await this.generateOtp(user.email, AuthOtpPurpose.EmailVerification);
+      // Always answer with EMAIL_NOT_VERIFIED so the client can show the
+      // verification step, even if a new code could not be sent right now
+      // (send rate limit reached, mail provider error). The user can still
+      // use a code that was sent earlier or request a new one later.
+      let otp_sent = true;
+      try {
+        await this.generateOtp(user.email, AuthOtpPurpose.EmailVerification);
+      } catch (error) {
+        otp_sent = false;
+        console.error(
+          `Could not send verification OTP on login for user ${user.id}:`,
+          error,
+        );
+      }
 
       throw new ForbiddenException({
         message: ERROR_MESSAGES.EMAIL_NOT_VERIFIED,
         code: 'EMAIL_NOT_VERIFIED',
         email: user.email,
+        otp_sent,
         error: 'Email not verified',
       });
     }
@@ -235,6 +251,12 @@ export class AuthService {
       throw new BadRequestException(ERROR_MESSAGES.USERNAME_ALREADY_TAKEN);
     }
 
+    if (cvFile && cvFile.size > ALLOWED_MAX_CV_SIZE) {
+      throw new BadRequestException(
+        `CV file size exceeds the maximum allowed size of ${ALLOWED_MAX_CV_SIZE} bytes`,
+      );
+    }
+
     const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
@@ -270,9 +292,10 @@ export class AuthService {
           cv_file_key: uploadResult.fileKey,
         });
       } catch (error) {
-        console.error(
-          `Failed to upload CV during registration for user ${newUser.id}:`,
-          error,
+        const err = error as Error;
+        this.logger.error(
+          `Failed to upload CV during registration for user ${newUser.id} (size=${cvFile.size}, mime=${cvFile.mimetype}): ${err?.message}`,
+          err?.stack,
         );
       }
     }
@@ -622,8 +645,14 @@ export class AuthService {
     const user = await this.user_repository.findByEmail(email);
 
     if (user) {
-      if (!user.google_id) {
-        await this.user_repository.update(user.id, { google_id });
+      // Google has confirmed this email address, so link the account and
+      // mark the email as verified if it was not already.
+      const updates: Partial<User> = {};
+      if (!user.google_id) updates.google_id = google_id;
+      if (!user.verified_email) updates.verified_email = true;
+      if (Object.keys(updates).length > 0) {
+        await this.user_repository.update(user.id, updates);
+        Object.assign(user, updates);
       }
       //login
       const { access_token, refresh_token } = await this.generateTokens(

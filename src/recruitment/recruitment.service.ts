@@ -100,6 +100,20 @@ export class RecruitmentService {
     return this.storageService.getFile(application.user.cv_file_key);
   }
 
+  /**
+   * Validates a share token and makes sure the application belongs to the
+   * shared vacancy. Used before a decision is taken through a share link.
+   */
+  async assertSharedApplication(token: string, applicationId: string) {
+    const payload = await this.verifyApplicationShare(token);
+    const application =
+      await this.applicationsRepository.findByIdWithUser(applicationId);
+    if (!application || application.vacancy_id !== payload.vacancyId) {
+      throw new NotFoundException('Application not found');
+    }
+    return application;
+  }
+
   private async verifyApplicationShare(token: string) {
     try {
       const payload = await this.jwtService.verifyAsync(token);
