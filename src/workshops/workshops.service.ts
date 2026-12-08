@@ -4,49 +4,60 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { QueryFailedError } from 'typeorm';
 import { Workshop } from './entities/workshop.entity';
 import { WorkshopRegistrationStatus } from './entities/workshop-registration.entity';
+import { WorkshopQuestion } from './entities/workshop-question.entity';
 import { User } from 'src/users/entities/user.entity';
 import { RoleName } from 'src/roles/entities/role.entity';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { WorkshopsRepository } from './workshops.repository';
+import { validateAnswers } from 'src/common/utils/validate-answers';
 
 @Injectable()
 export class WorkshopsService {
-  private readonly activeRegistrationStatuses = [
-    WorkshopRegistrationStatus.PENDING,
+  private readonly seatTakingStatuses = [
     WorkshopRegistrationStatus.ACCEPTED,
     WorkshopRegistrationStatus.ATTENDED,
   ];
+
   constructor(private readonly workshopsRepository: WorkshopsRepository) {}
 
   private async enrichWorkshopWithDetails(
     workshop: Workshop,
     currentUser?: User,
   ) {
-    const registeredCount = await this.workshopsRepository.countRegistrationsByStatuses(
+    const registeredCount =
+      await this.workshopsRepository.countRegistrationsByStatuses(
         workshop.id,
-        this.activeRegistrationStatuses,
-    );
+        this.seatTakingStatuses,
+      );
 
     const remainingSpots = Math.max(0, workshop.capacity - registeredCount);
-    const is_full = remainingSpots <= 0;
 
     const enrichedWorkshop: any = {
       ...workshop,
       remainingSpots,
-      is_full,
+      is_full: remainingSpots <= 0,
     };
 
     if (currentUser) {
-      const userRegistration = await this.workshopsRepository.findRegistrationByWorkshopAndUser(
+      // Fetch the latest registration regardless of status.
+      const userRegistration =
+        await this.workshopsRepository.findRegistrationByWorkshopAndUser(
           workshop.id,
           currentUser.id,
-          this.activeRegistrationStatuses,
         );
 
-      enrichedWorkshop.is_registered = !!userRegistration;
+      enrichedWorkshop.is_registered =
+        !!userRegistration &&
+        ![
+          WorkshopRegistrationStatus.CANCELLED,
+          WorkshopRegistrationStatus.REJECTED,
+        ].includes(userRegistration.status);
+
       enrichedWorkshop.registration_id = userRegistration?.id || null;
+
       enrichedWorkshop.registration_status = userRegistration?.status || null;
     }
 
@@ -62,20 +73,18 @@ export class WorkshopsService {
     category_id?: string,
     include_unpublished?: boolean,
   ) {
-
     const isAdmin =
       currentUser?.role?.name === RoleName.ADMIN ||
       currentUser?.role?.name === RoleName.SUPER_ADMIN;
 
     const paginatedWorkshops = await this.workshopsRepository.findAllPaginated(
-        page,
-        limit,
-        Boolean(isAdmin && include_unpublished),
-        search,
-        location,
-        category_id,
-      
-      );
+      page,
+      limit,
+      Boolean(isAdmin && include_unpublished),
+      search,
+      location,
+      category_id,
+    );
 
     const enrichedWorkshops = await Promise.all(
       paginatedWorkshops.items.map((workshop) =>
@@ -91,13 +100,19 @@ export class WorkshopsService {
 
   async findOne(id: string, currentUser?: User) {
     const workshop = await this.workshopsRepository.findByIdWithRelations(id);
+
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
+
     return this.enrichWorkshopWithDetails(workshop, currentUser);
   }
 
-  async register(workshopId: string, currentUser: User) {
+  async register(
+    workshopId: string,
+    currentUser: User,
+    answers?: Record<string, any>,
+  ) {
     const workshop = await this.workshopsRepository.findById(workshopId);
 
     if (!workshop) {
@@ -110,42 +125,58 @@ export class WorkshopsService {
       );
     }
 
-    const registeredCount =
-      await this.workshopsRepository.countRegistrationsByStatuses(
-        workshopId,
-        this.activeRegistrationStatuses,
-    );
+    const questions = await this.workshopsRepository.findQuestions(workshopId);
 
-    if (registeredCount >= workshop.capacity) {
-      throw new BadRequestException(ERROR_MESSAGES.WORKSHOP_FULL);
-    }
+    const snapshot = validateAnswers(questions, answers);
 
     const existingRegistration =
       await this.workshopsRepository.findRegistrationByWorkshopAndUser(
         workshopId,
         currentUser.id,
-    );
+      );
 
+    // Only CANCELLED registrations can register again.
     if (
       existingRegistration &&
-      existingRegistration.status !== WorkshopRegistrationStatus.CANCELLED &&
-      existingRegistration.status !== WorkshopRegistrationStatus.REJECTED
+      existingRegistration.status !== WorkshopRegistrationStatus.CANCELLED
     ) {
       throw new ConflictException(ERROR_MESSAGES.WORKSHOP_ALREADY_REGISTERED);
     }
 
-    if (existingRegistration) {
-      existingRegistration.status = WorkshopRegistrationStatus.PENDING;
-      return this.workshopsRepository.saveRegistration(existingRegistration);
+    const registeredCount =
+      await this.workshopsRepository.countRegistrationsByStatuses(
+        workshopId,
+        this.seatTakingStatuses,
+      );
+
+    if (registeredCount >= workshop.capacity) {
+      throw new BadRequestException(ERROR_MESSAGES.WORKSHOP_FULL);
     }
 
-    const registration = this.workshopsRepository.createRegistration({
-      workshop_id: workshopId,
-      user_id: currentUser.id,
+    const registration =
+      existingRegistration ??
+      this.workshopsRepository.createRegistration({
+        workshop_id: workshopId,
+        user_id: currentUser.id,
+      });
+
+    Object.assign(registration, {
       status: WorkshopRegistrationStatus.PENDING,
+      answers: snapshot,
     });
 
-    return this.workshopsRepository.saveRegistration(registration);
+    try {
+      return await this.workshopsRepository.saveRegistration(registration);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error as any).driverError?.code === '23505'
+      ) {
+        throw new ConflictException(ERROR_MESSAGES.WORKSHOP_ALREADY_REGISTERED);
+      }
+
+      throw error;
+    }
   }
 
   async cancelRegistration(workshopId: string, currentUser: User) {

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Param,
@@ -39,6 +40,7 @@ import {
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import { User } from 'src/users/entities/user.entity';
 import { OptionalJwtGuard } from 'src/auth/guards/optional-jwt.guard';
+import { SubmitAnswersDto } from 'src/common/forms/register.dto';
 
 @ApiTags('events')
 @Controller('events')
@@ -119,8 +121,9 @@ export class EventsController {
   register(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request & { user: User },
+    @Body() dto: SubmitAnswersDto,
   ) {
-    return this.eventsService.register(id, req.user);
+    return this.eventsService.register(id, req.user, dto?.answers);
   }
 
   @UseGuards(AuthGuard('jwt'))

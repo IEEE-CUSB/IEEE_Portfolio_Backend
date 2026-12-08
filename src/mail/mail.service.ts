@@ -20,6 +20,7 @@ import {
 } from './templates/otp-email.template';
 import { Society } from 'src/recruitment/enums/society.enum';
 import { getBranding } from './society-branding';
+import { buildRegistrationResultHtml } from './templates/registration-email.template';
 
 @Injectable()
 export class MailService {
@@ -66,7 +67,8 @@ export class MailService {
   private getAuthFrom(society?: Society | null): string | undefined {
     const soc = society && society !== Society.MAIN ? society : undefined;
     const address =
-      (soc && this.configService.get<string>(`MAIL_AUTH_${soc}_FROM_ADDRESS`)) ||
+      (soc &&
+        this.configService.get<string>(`MAIL_AUTH_${soc}_FROM_ADDRESS`)) ||
       this.configService.get<string>('MAIL_AUTH_FROM_ADDRESS');
     if (!address) return undefined;
 
@@ -79,7 +81,8 @@ export class MailService {
   private getEventsFrom(society?: Society | null): string | undefined {
     const soc = society && society !== Society.MAIN ? society : undefined;
     const address =
-      (soc && this.configService.get<string>(`MAIL_EVENTS_${soc}_FROM_ADDRESS`)) ||
+      (soc &&
+        this.configService.get<string>(`MAIL_EVENTS_${soc}_FROM_ADDRESS`)) ||
       this.configService.get<string>('MAIL_EVENTS_FROM_ADDRESS');
     if (!address) return undefined;
 
@@ -92,7 +95,10 @@ export class MailService {
   private getRecruitmentFrom(society?: Society | null): string | undefined {
     const soc = society && society !== Society.MAIN ? society : undefined;
     const address =
-      (soc && this.configService.get<string>(`MAIL_RECRUITMENT_${soc}_FROM_ADDRESS`)) ||
+      (soc &&
+        this.configService.get<string>(
+          `MAIL_RECRUITMENT_${soc}_FROM_ADDRESS`,
+        )) ||
       this.configService.get<string>('MAIL_RECRUITMENT_FROM_ADDRESS') ||
       this.configService.get<string>('MAIL_DEFAULT_FROM_ADDRESS');
 
@@ -100,7 +106,8 @@ export class MailService {
 
     const branding = getBranding(society);
     const name =
-      (soc && this.configService.get<string>(`MAIL_RECRUITMENT_${soc}_FROM_NAME`)) ||
+      (soc &&
+        this.configService.get<string>(`MAIL_RECRUITMENT_${soc}_FROM_NAME`)) ||
       branding.fromName ||
       this.configService.get<string>('MAIL_RECRUITMENT_FROM_NAME') ||
       this.configService.get<string>('MAIL_DEFAULT_FROM_NAME');
@@ -159,10 +166,9 @@ export class MailService {
       ? branding.acceptanceBannerFile
       : branding.logoFile;
 
-    const subject =
-      isAccepted
-        ? 'Congratulations! Your IEEE CUSB application was accepted'
-        : 'Update on your IEEE CUSB application';
+    const subject = isAccepted
+      ? 'Congratulations! Your IEEE CUSB application was accepted'
+      : 'Update on your IEEE CUSB application';
 
     const html = buildRecruitmentResultHtml({
       ...params,
@@ -183,6 +189,24 @@ export class MailService {
       html,
       from,
       logoAttachment ? [logoAttachment] : undefined,
+    );
+  }
+
+  async sendRegistrationResultEmail(
+    to: string,
+    params: Parameters<typeof buildRegistrationResultHtml>[0],
+  ) {
+    const subject =
+      params.decision === 'accepted'
+        ? `Your ${params.kind} registration was accepted`
+        : `Update on your ${params.kind} registration`;
+    const logo = this.getLogoAttachment();
+    await this.sendEmail(
+      to,
+      subject,
+      buildRegistrationResultHtml(params),
+      undefined,
+      logo ? [logo] : undefined,
     );
   }
 

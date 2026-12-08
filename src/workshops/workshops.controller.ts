@@ -8,6 +8,7 @@ import {
   Query,
   Req,
   UseGuards,
+  Body,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -42,6 +43,7 @@ import {
   register_workshop_swagger,
   cancel_workshop_registration_swagger,
 } from './workshops.swagger';
+import { SubmitAnswersDto } from 'src/common/forms/register.dto';
 
 @ApiTags('workshops')
 @Controller('workshops')
@@ -121,8 +123,9 @@ export class WorkshopsController {
   register(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request & { user: User },
+    @Body() dto: SubmitAnswersDto,
   ) {
-    return this.workshopsService.register(id, req.user);
+    return this.workshopsService.register(id, req.user, dto?.answers);
   }
 
   @UseGuards(AuthGuard('jwt'))

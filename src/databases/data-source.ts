@@ -46,6 +46,8 @@ const base_config: any = {
     'src/workshops/entities/workshop-image.entity.ts',
     'src/org-units/entities/org-unit.entity.ts',
     'src/org-units/entities/society.entity.ts',
+    'src/events/entities/event-question.entity.ts',
+    'src/workshops/entities/workshop-question.entity.ts',
   ],
 
   migrations: ['src/migrations/*{.ts,.js}'],

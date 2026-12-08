@@ -2,9 +2,10 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, DataSource } from 'typeorm';
 import { Workshop } from 'src/workshops/entities/workshop.entity';
 import { Instructor } from 'src/workshops/entities/instructor.entity';
 import { WorkshopImage } from 'src/workshops/entities/workshop-image.entity';
@@ -18,6 +19,11 @@ import { CreateWorkshopDto } from './dto/create-workshop.dto';
 import { UpdateWorkshopDto } from './dto/update-workshop.dto';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { syncQuestions } from 'src/common/forms/sync-questions';
+import { WorkshopQuestion } from 'src/workshops/entities/workshop-question.entity';
+import { MailService } from 'src/mail/mail.service';
+import { EventRegistration } from 'src/events/entities/event-registration.entity';
+import { canTransition } from 'src/common/registrations/registration-status';
 
 const WORKSHOPS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
   'WORKSHOPS_PRIMARY_IMAGES_FILE_NAME',
@@ -27,6 +33,11 @@ const WORKSHOPS_GALLERY_MEDIA_FOLDER = resolveMediaFolder(
   'WORKSHOPS_IMAGES_FILE_NAME',
   'workshops',
 );
+
+const SEAT_TAKING = [
+  WorkshopRegistrationStatus.ACCEPTED,
+  WorkshopRegistrationStatus.ATTENDED,
+];
 
 @Injectable()
 export class AdminWorkshopsService {
@@ -42,7 +53,13 @@ export class AdminWorkshopsService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly mediaService: MediaService,
+    @InjectRepository(WorkshopQuestion)
+    private readonly questionsRepository: Repository<WorkshopQuestion>,
+
+    private readonly dataSource: DataSource,
+    private readonly mailService: MailService,
   ) {}
+  private readonly logger = new Logger(AdminWorkshopsService.name);
 
   private getMissingIds(requestedIds: string[], foundIds: string[]) {
     const foundIdSet = new Set(foundIds);
@@ -68,24 +85,23 @@ export class AdminWorkshopsService {
   }
 
   async create(createWorkshopDto: CreateWorkshopDto, currentUser: User) {
-    const start_time = new Date(createWorkshopDto.start_time);
-    const end_time = new Date(createWorkshopDto.end_time);
-    const registration_deadline = new Date(
-      createWorkshopDto.registration_deadline,
-    );
+    const { instructor_ids, questions, ...rest } = createWorkshopDto;
+
+    const start_time = new Date(rest.start_time);
+    const end_time = new Date(rest.end_time);
+    const registration_deadline = new Date(rest.registration_deadline);
 
     this.validateWorkshopTimes(start_time, end_time, registration_deadline);
 
     let instructors: Instructor[] = [];
-    if (
-      createWorkshopDto.instructor_ids &&
-      createWorkshopDto.instructor_ids.length > 0
-    ) {
+
+    if (instructor_ids?.length) {
       instructors = await this.instructorsRepository.find({
-        where: { id: In(createWorkshopDto.instructor_ids) },
+        where: { id: In(instructor_ids) },
       });
+
       const missingInstructorIds = this.getMissingIds(
-        createWorkshopDto.instructor_ids,
+        instructor_ids,
         instructors.map((instructor) => instructor.id),
       );
 
@@ -96,7 +112,6 @@ export class AdminWorkshopsService {
       }
     }
 
-    const { instructor_ids, ...rest } = createWorkshopDto;
     const workshop = this.workshopsRepository.create({
       ...rest,
       instructors,
@@ -108,25 +123,42 @@ export class AdminWorkshopsService {
       created_by: currentUser.id,
     });
 
-    return this.workshopsRepository.save(workshop);
+    const saved = await this.workshopsRepository.save(workshop);
+
+    if (questions?.length) {
+      await syncQuestions(
+        this.questionsRepository,
+        'workshop_id',
+        saved.id,
+        questions,
+      );
+    }
+
+    return this.workshopsRepository.findOne({
+      where: { id: saved.id },
+      relations: ['instructors', 'questions'],
+    });
   }
 
   async update(id: string, updateWorkshopDto: UpdateWorkshopDto) {
+    const { instructor_ids, questions, ...rest } = updateWorkshopDto;
+
     const workshop = await this.workshopsRepository.findOne({
       where: { id },
-      relations: ['instructors'],
+      relations: ['instructors', 'questions'],
     });
 
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
 
-    if (updateWorkshopDto.instructor_ids) {
+    if (instructor_ids !== undefined) {
       const instructors = await this.instructorsRepository.find({
-        where: { id: In(updateWorkshopDto.instructor_ids) },
+        where: { id: In(instructor_ids) },
       });
+
       const missingInstructorIds = this.getMissingIds(
-        updateWorkshopDto.instructor_ids,
+        instructor_ids,
         instructors.map((instructor) => instructor.id),
       );
 
@@ -135,16 +167,20 @@ export class AdminWorkshopsService {
           `Instructor(s) not found: ${missingInstructorIds.join(', ')}`,
         );
       }
+
       workshop.instructors = instructors;
     }
 
-    const { instructor_ids, ...rest } = updateWorkshopDto;
     Object.assign(workshop, rest);
 
-    if (updateWorkshopDto.start_time)
+    if (updateWorkshopDto.start_time) {
       workshop.start_time = new Date(updateWorkshopDto.start_time);
-    if (updateWorkshopDto.end_time)
+    }
+
+    if (updateWorkshopDto.end_time) {
       workshop.end_time = new Date(updateWorkshopDto.end_time);
+    }
+
     if (updateWorkshopDto.registration_deadline) {
       workshop.registration_deadline = new Date(
         updateWorkshopDto.registration_deadline,
@@ -157,7 +193,21 @@ export class AdminWorkshopsService {
       workshop.registration_deadline,
     );
 
-    return this.workshopsRepository.save(workshop);
+    await this.workshopsRepository.save(workshop);
+
+    if (questions !== undefined) {
+      await syncQuestions(
+        this.questionsRepository,
+        'workshop_id',
+        id,
+        questions,
+      );
+    }
+
+    return this.workshopsRepository.findOne({
+      where: { id },
+      relations: ['instructors', 'questions'],
+    });
   }
 
   async uploadPrimaryImage(id: string, image: any) {
@@ -356,53 +406,73 @@ export class AdminWorkshopsService {
     workshopId: string,
     registrationId: string,
     status: WorkshopRegistrationStatus,
+    message?: string,
   ) {
-    const workshop = await this.workshopsRepository.findOne({
-      where: { id: workshopId },
-    });
-
-    if (!workshop) {
-      throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
-    }
-
-    const registration = await this.registrationsRepository.findOne({
-      where: { id: registrationId, workshop_id: workshopId },
-    });
-
-    if (!registration) {
-      throw new NotFoundException(
-        ERROR_MESSAGES.WORKSHOP_REGISTRATION_NOT_FOUND,
-      );
-    }
-
-    // Capacity validation if updating status to ACCEPTED or ATTENDED
-    if (
-      (status === WorkshopRegistrationStatus.ACCEPTED ||
-        status === WorkshopRegistrationStatus.ATTENDED) &&
-      registration.status !== WorkshopRegistrationStatus.ACCEPTED &&
-      registration.status !== WorkshopRegistrationStatus.ATTENDED
-    ) {
-      // If previous status was not PENDING (e.g. CANCELLED or REJECTED), accepting takes an additional spot
-      if (registration.status !== WorkshopRegistrationStatus.PENDING) {
-        const totalBooked = await this.registrationsRepository.count({
-          where: {
-            workshop_id: workshopId,
-            status: In([
-              WorkshopRegistrationStatus.PENDING,
-              WorkshopRegistrationStatus.ACCEPTED,
-              WorkshopRegistrationStatus.ATTENDED,
-            ]),
-          },
+    const { reg, workshopTitle } = await this.dataSource.transaction(
+      async (m) => {
+        const workshop = await m.findOne(Workshop, {
+          where: { id: workshopId },
+          lock: { mode: 'pessimistic_write' },
         });
 
-        if (totalBooked >= workshop.capacity) {
-          throw new BadRequestException(ERROR_MESSAGES.WORKSHOP_FULL);
+        if (!workshop) {
+          throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
         }
-      }
+
+        const reg = await m.findOne(WorkshopRegistration, {
+          where: {
+            id: registrationId,
+            workshop_id: workshopId,
+          },
+          relations: ['user'],
+        });
+
+        if (!reg) {
+          throw new NotFoundException(
+            ERROR_MESSAGES.WORKSHOP_REGISTRATION_NOT_FOUND,
+          );
+        }
+
+        if (!canTransition(reg.status, status)) {
+          throw new BadRequestException(
+            `Registration is ${reg.status} and can't become ${status}.`,
+          );
+        }
+
+        if (status === WorkshopRegistrationStatus.ACCEPTED) {
+          const taken = await m.count(WorkshopRegistration, {
+            where: {
+              workshop_id: workshopId,
+              status: In(SEAT_TAKING),
+            },
+          });
+
+          const alreadyTakingSeat = SEAT_TAKING.includes(reg.status);
+
+          if (!alreadyTakingSeat && taken >= workshop.capacity) {
+            throw new BadRequestException(ERROR_MESSAGES.WORKSHOP_FULL);
+          }
+        }
+
+        reg.status = status;
+
+        const savedReg = await m.save(reg);
+
+        return {
+          reg: savedReg,
+          workshopTitle: workshop.title,
+        };
+      },
+    );
+
+    if (
+      status === WorkshopRegistrationStatus.ACCEPTED ||
+      status === WorkshopRegistrationStatus.REJECTED
+    ) {
+      await this.sendWorkshopDecisionEmail(reg, status, workshopTitle, message);
     }
 
-    registration.status = status;
-    return this.registrationsRepository.save(registration);
+    return reg;
   }
 
   async bulkRegisterUsers(
@@ -470,5 +540,40 @@ export class AdminWorkshopsService {
     ]);
 
     return saved;
+  }
+
+  private async sendWorkshopDecisionEmail(
+    registration: WorkshopRegistration & {
+      user?: { email?: string; name?: string };
+    },
+    status: 'ACCEPTED' | 'REJECTED',
+    eventTitle: string,
+    message?: string,
+  ) {
+    try {
+      if (!registration?.user?.email) {
+        this.logger.warn(`No email found for registration ${registration.id}`);
+        return;
+      }
+
+      await this.mailService.sendEventRegistrationResultEmail(
+        registration.user.email,
+        {
+          name: registration.user.name,
+          decision: status === 'ACCEPTED' ? 'accepted' : 'rejected',
+          eventTitle,
+          message,
+        },
+      );
+
+      this.logger.log(
+        `Sent ${status} email for registration ${registration.id}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send ${status} email for registration ${registration.id}`,
+        error as Error,
+      );
+    }
   }
 }

@@ -19,6 +19,7 @@ import { Event } from './event.entity';
 // }
 
 import { RegistrationStatus } from '../../common/registrations/registration-status';
+export { RegistrationStatus as EventRegistrationStatus };
 
 @Entity('event_registrations')
 @Unique('UQ_event_registration_unique', ['event_id', 'user_id'])

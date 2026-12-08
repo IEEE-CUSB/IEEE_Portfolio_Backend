@@ -2,9 +2,10 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { DataSource, Repository, In } from 'typeorm';
 import { Event } from 'src/events/entities/event.entity';
 import { EventImage } from 'src/events/entities/event-image.entity';
 import {
@@ -17,6 +18,14 @@ import { CreateEventDto } from 'src/admin/events/dto/create-event.dto';
 import { UpdateEventDto } from 'src/admin/events/dto/update-event.dto';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { EventQuestion } from 'src/events/entities/event-question.entity';
+import { syncQuestions } from 'src/common/forms/sync-questions';
+
+import { MailService } from 'src/mail/mail.service';
+import {
+  canTransition,
+  RegistrationStatus,
+} from 'src/common/registrations/registration-status';
 
 const EVENTS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
   'EVENTS_PRIMARY_IMAGES_FILE_NAME',
@@ -27,19 +36,36 @@ const EVENTS_GALLERY_MEDIA_FOLDER = resolveMediaFolder(
   'events',
 );
 
+const SEAT_TAKING = [
+  EventRegistrationStatus.ACCEPTED,
+  EventRegistrationStatus.ATTENDED,
+];
+
 @Injectable()
 export class AdminEventsService {
   constructor(
     @InjectRepository(Event)
     private readonly eventsRepository: Repository<Event>,
+
     @InjectRepository(EventImage)
     private readonly eventImagesRepository: Repository<EventImage>,
+
     @InjectRepository(EventRegistration)
     private readonly registrationsRepository: Repository<EventRegistration>,
+
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+
     private readonly mediaService: MediaService,
+
+    @InjectRepository(EventQuestion)
+    private readonly questionsRepository: Repository<EventQuestion>,
+
+    private readonly dataSource: DataSource,
+    private readonly mailService: MailService,
   ) {}
+
+  private readonly logger = new Logger(AdminEventsService.name);
 
   private getMissingIds(requestedIds: string[], foundIds: string[]) {
     const foundIdSet = new Set(foundIds);
@@ -61,16 +87,16 @@ export class AdminEventsService {
   }
 
   async create(createEventDto: CreateEventDto, currentUser: User) {
-    const start_time = new Date(createEventDto.start_time);
-    const end_time = new Date(createEventDto.end_time);
-    const registration_deadline = new Date(
-      createEventDto.registration_deadline,
-    );
+    const { questions, ...fields } = createEventDto;
+
+    const start_time = new Date(fields.start_time);
+    const end_time = new Date(fields.end_time);
+    const registration_deadline = new Date(fields.registration_deadline);
 
     this.validateEventTimes(start_time, end_time, registration_deadline);
 
     const event = this.eventsRepository.create({
-      ...createEventDto,
+      ...fields,
       image_url: null,
       image_public_id: null,
       start_time,
@@ -79,13 +105,27 @@ export class AdminEventsService {
       created_by: currentUser.id,
     });
 
-    return this.eventsRepository.save(event);
+    // return this.eventsRepository.save(event);
+    const saved = await this.eventsRepository.save(event);
+    if (questions?.length)
+      await syncQuestions(
+        this.questionsRepository,
+        'event_id',
+        saved.id,
+        questions,
+      );
+    return this.eventsRepository.findOne({
+      where: { id: saved.id },
+      relations: ['questions'],
+    });
   }
 
   async update(id: string, updateEventDto: UpdateEventDto) {
+    const { questions, ...fields } = updateEventDto;
+
     const event = await this.eventsRepository.preload({
       id,
-      ...updateEventDto,
+      ...fields,
       start_time: updateEventDto.start_time
         ? new Date(updateEventDto.start_time)
         : undefined,
@@ -111,9 +151,14 @@ export class AdminEventsService {
       );
     }
 
-    const savedEvent = await this.eventsRepository.save(event);
+    // const savedEvent = await this.eventsRepository.save(event);
+    // return savedEvent;
 
-    return savedEvent;
+    Object.assign(event, fields); // <- was `dto`; this line would leak `questions`
+    const saved = await this.eventsRepository.save(event);
+    if (questions !== undefined)
+      await syncQuestions(this.questionsRepository, 'event_id', id, questions);
+    return saved;
   }
 
   // we have image for the event, in that case that is the primary image if the frontend wants to display only one
@@ -290,17 +335,73 @@ export class AdminEventsService {
     eventId: string,
     registrationId: string,
     status: EventRegistrationStatus,
+    message?: string,
   ) {
-    const registration = await this.registrationsRepository.findOne({
-      where: { id: registrationId, event_id: eventId },
+    const { reg, eventTitle } = await this.dataSource.transaction(async (m) => {
+      const event = await m.findOne(Event, {
+        where: { id: eventId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!event) {
+        throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
+      }
+
+      const reg = await m.findOne(EventRegistration, {
+        where: {
+          id: registrationId,
+          event_id: eventId,
+        },
+        relations: ['user'],
+      });
+
+      if (!reg) {
+        throw new NotFoundException(
+          ERROR_MESSAGES.EVENT_REGISTRATION_NOT_FOUND,
+        );
+      }
+
+      if (!canTransition(reg.status, status)) {
+        throw new BadRequestException(
+          `Registration is ${reg.status} and can't become ${status}.`,
+        );
+      }
+
+      if (status === EventRegistrationStatus.ACCEPTED) {
+        const taken = await m.count(EventRegistration, {
+          where: {
+            event_id: eventId,
+            status: In(SEAT_TAKING),
+          },
+        });
+
+        // Don't count an existing seat held by this registration twice.
+        const alreadyTakingSeat = SEAT_TAKING.includes(reg.status);
+
+        if (!alreadyTakingSeat && taken >= event.capacity) {
+          throw new BadRequestException(ERROR_MESSAGES.EVENT_FULL);
+        }
+      }
+
+      reg.status = status;
+
+      const savedReg = await m.save(reg);
+
+      return {
+        reg: savedReg,
+        eventTitle: event.title,
+      };
     });
 
-    if (!registration) {
-      throw new NotFoundException(ERROR_MESSAGES.EVENT_REGISTRATION_NOT_FOUND);
+    // Send emails AFTER the transaction commits.
+    if (
+      status === EventRegistrationStatus.ACCEPTED ||
+      status === EventRegistrationStatus.REJECTED
+    ) {
+      await this.sendEventDecisionEmail(reg, status, eventTitle, message);
     }
 
-    registration.status = status;
-    return this.registrationsRepository.save(registration);
+    return reg;
   }
 
   async bulkRegisterUsers(
@@ -347,9 +448,9 @@ export class AdminEventsService {
       if (existingReg) {
         if (
           existingReg.status === EventRegistrationStatus.CANCELLED ||
-          existingReg.status === EventRegistrationStatus.WAITLISTED
+          existingReg.status === EventRegistrationStatus.PENDING
         ) {
-          existingReg.status = EventRegistrationStatus.REGISTERED;
+          existingReg.status = EventRegistrationStatus.ACCEPTED;
           updatedRegistrations.push(existingReg);
         }
       } else {
@@ -357,7 +458,7 @@ export class AdminEventsService {
         const registration = this.registrationsRepository.create({
           event_id: eventId,
           user_id: userId,
-          status: EventRegistrationStatus.REGISTERED,
+          status: EventRegistrationStatus.ACCEPTED,
         });
         newRegistrations.push(registration);
       }
@@ -369,5 +470,41 @@ export class AdminEventsService {
     ]);
 
     return saved;
+  }
+
+  private async sendEventDecisionEmail(
+    registration: EventRegistration & {
+      user?: { email?: string; name?: string };
+    },
+    status: RegistrationStatus,
+    eventTitle: string,
+    message?: string,
+  ) {
+    try {
+      if (!registration?.user?.email) {
+        this.logger.warn(`No email found for registration ${registration.id}`);
+        return;
+      }
+
+      await this.mailService.sendEventRegistrationResultEmail(
+        registration.user.email,
+        {
+          name: registration.user.name,
+          decision:
+            status === RegistrationStatus.ACCEPTED ? 'accepted' : 'rejected',
+          eventTitle,
+          message,
+        },
+      );
+
+      this.logger.log(
+        `Sent ${status} email for registration ${registration.id}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send ${status} email for registration ${registration.id}`,
+        error as Error,
+      );
+    }
   }
 }

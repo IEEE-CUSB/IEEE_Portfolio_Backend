@@ -10,6 +10,7 @@ import { InstructorsService } from './instructors.service';
 import { WorkshopsController } from './workshops.controller';
 import { WorkshopsService } from './workshops.service';
 import { WorkshopsRepository } from './workshops.repository';
+import { WorkshopQuestion } from './entities/workshop-question.entity';
 
 @Module({
   imports: [
@@ -18,10 +19,21 @@ import { WorkshopsRepository } from './workshops.repository';
       Instructor,
       WorkshopRegistration,
       WorkshopImage,
+      WorkshopQuestion,
     ]),
   ],
   controllers: [InstructorsController, WorkshopsController],
-  providers: [InstructorsService, WorkshopsService, WorkshopsRepository,InstructorRepository],
-  exports: [InstructorsService, WorkshopsService, WorkshopsRepository,InstructorRepository],
+  providers: [
+    InstructorsService,
+    WorkshopsService,
+    WorkshopsRepository,
+    InstructorRepository,
+  ],
+  exports: [
+    InstructorsService,
+    WorkshopsService,
+    WorkshopsRepository,
+    InstructorRepository,
+  ],
 })
 export class WorkshopsModule {}

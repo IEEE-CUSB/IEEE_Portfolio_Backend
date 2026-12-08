@@ -10,6 +10,8 @@ import { AdminInstructorsController } from './admin-instructors.controller';
 import { AdminInstructorsService } from './admin-instructors.service';
 import { AdminWorkshopsController } from './admin-workshops.controller';
 import { AdminWorkshopsService } from './admin-workshops.service';
+import { WorkshopQuestion } from 'src/workshops/entities/workshop-question.entity';
+import { MailModule } from 'src/mail/mail.module';
 
 @Module({
   imports: [
@@ -19,8 +21,10 @@ import { AdminWorkshopsService } from './admin-workshops.service';
       WorkshopRegistration,
       WorkshopImage,
       User,
+      WorkshopQuestion,
     ]),
     MediaModule,
+    MailModule,
   ],
   controllers: [AdminInstructorsController, AdminWorkshopsController],
   providers: [AdminInstructorsService, AdminWorkshopsService],

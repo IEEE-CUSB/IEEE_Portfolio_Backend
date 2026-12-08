@@ -2,7 +2,7 @@ import { DEFAULT_BRANDING } from '../society-branding';
 import type { Branding } from '../society-branding';
 export type RecruitmentDecision = 'accepted' | 'rejected';
 
-function escapeHtml(unsafe: string): string {
+export function escapeHtml(unsafe: string): string {
   return unsafe
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
