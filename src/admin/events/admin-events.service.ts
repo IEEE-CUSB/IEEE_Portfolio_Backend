@@ -25,6 +25,7 @@ import { MailService } from 'src/mail/mail.service';
 import {
   canTransition,
   RegistrationStatus,
+  SEAT_TAKING,
 } from 'src/common/registrations/registration-status';
 
 const EVENTS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
@@ -35,11 +36,6 @@ const EVENTS_GALLERY_MEDIA_FOLDER = resolveMediaFolder(
   'EVENTS_IMAGES_FILE_NAME',
   'events',
 );
-
-const SEAT_TAKING = [
-  EventRegistrationStatus.ACCEPTED,
-  EventRegistrationStatus.ATTENDED,
-];
 
 @Injectable()
 export class AdminEventsService {

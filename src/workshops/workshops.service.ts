@@ -14,13 +14,10 @@ import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { WorkshopsRepository } from './workshops.repository';
 import { validateAnswers } from 'src/common/forms/validate-answers';
 
+import { SEAT_TAKING } from 'src/common/registrations/registration-status';
+
 @Injectable()
 export class WorkshopsService {
-  private readonly seatTakingStatuses = [
-    WorkshopRegistrationStatus.ACCEPTED,
-    WorkshopRegistrationStatus.ATTENDED,
-  ];
-
   constructor(private readonly workshopsRepository: WorkshopsRepository) {}
 
   private async enrichWorkshopWithDetails(
@@ -30,7 +27,7 @@ export class WorkshopsService {
     const registeredCount =
       await this.workshopsRepository.countRegistrationsByStatuses(
         workshop.id,
-        this.seatTakingStatuses,
+        SEAT_TAKING,
       );
 
     const remainingSpots = Math.max(0, workshop.capacity - registeredCount);
@@ -146,7 +143,7 @@ export class WorkshopsService {
     const registeredCount =
       await this.workshopsRepository.countRegistrationsByStatuses(
         workshopId,
-        this.seatTakingStatuses,
+        SEAT_TAKING,
       );
 
     if (registeredCount >= workshop.capacity) {

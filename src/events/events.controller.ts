@@ -16,6 +16,7 @@ import {
   ApiOperation,
   ApiQuery,
   ApiTags,
+  ApiCreatedResponse,
 } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
@@ -119,7 +120,8 @@ export class EventsController {
   @Post(':id/register')
   @ApiBearerAuth()
   @ApiOperation(register_event_swagger.operation)
-  @ApiOkResponse(register_event_swagger.responses.success)
+  // @ApiOkResponse(register_event_swagger.responses.success)
+  @ApiCreatedResponse(register_event_swagger.responses.success) // was ApiOkResponse
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.EVENT_REGISTRATION_CLOSED)
   @ApiConflictErrorResponse(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED)

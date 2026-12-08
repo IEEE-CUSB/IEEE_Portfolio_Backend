@@ -25,6 +25,7 @@ import { MailService } from 'src/mail/mail.service';
 import {
   canTransition,
   RegistrationStatus,
+  SEAT_TAKING,
 } from 'src/common/registrations/registration-status';
 
 const WORKSHOPS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
@@ -35,11 +36,6 @@ const WORKSHOPS_GALLERY_MEDIA_FOLDER = resolveMediaFolder(
   'WORKSHOPS_IMAGES_FILE_NAME',
   'workshops',
 );
-
-const SEAT_TAKING = [
-  WorkshopRegistrationStatus.ACCEPTED,
-  WorkshopRegistrationStatus.ATTENDED,
-];
 
 @Injectable()
 export class AdminWorkshopsService {

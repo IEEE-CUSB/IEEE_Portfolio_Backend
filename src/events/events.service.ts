@@ -24,10 +24,7 @@ import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { validateAnswers } from 'src/common/forms/validate-answers';
 
 // Registrations that consume event capacity.
-const SEAT_TAKING = [
-  EventRegistrationStatus.ACCEPTED,
-  EventRegistrationStatus.ATTENDED,
-];
+import { SEAT_TAKING } from 'src/common/registrations/registration-status';
 
 @Injectable()
 export class EventsService {

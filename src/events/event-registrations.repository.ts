@@ -6,17 +6,20 @@ import {
   EventRegistrationStatus,
 } from './entities/event-registration.entity';
 
+import { SEAT_TAKING } from 'src/common/registrations/registration-status';
+const ACTIVE_STATUSES = [...SEAT_TAKING, EventRegistrationStatus.PENDING];
+
 /** Statuses that consume event capacity. */
-const SEAT_TAKING_STATUSES = [
-  EventRegistrationStatus.ACCEPTED,
-  EventRegistrationStatus.ATTENDED,
-];
+// const SEAT_TAKING_STATUSES = [
+//   EventRegistrationStatus.ACCEPTED,
+//   EventRegistrationStatus.ATTENDED,
+// ];
 
 /** Statuses that indicate an active registration. */
-const ACTIVE_STATUSES = [
-  ...SEAT_TAKING_STATUSES,
-  EventRegistrationStatus.PENDING,
-];
+// const ACTIVE_STATUSES = [
+//   ...SEAT_TAKING_STATUSES,
+//   EventRegistrationStatus.PENDING,
+// ];
 
 @Injectable()
 export class EventRegistrationsRepository {
@@ -30,7 +33,7 @@ export class EventRegistrationsRepository {
     return this.registrationsRepository.count({
       where: {
         event_id: eventId,
-        status: In(SEAT_TAKING_STATUSES),
+        status: In(SEAT_TAKING),
       },
     });
   }

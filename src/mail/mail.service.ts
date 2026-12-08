@@ -92,6 +92,18 @@ export class MailService {
     return name ? `"${name}" <${address}>` : address;
   }
 
+  private getWorkshopsFrom(): string | undefined {
+    const address = this.configService.get<string>(
+      'MAIL_WORKSHOPS_FROM_ADDRESS',
+    );
+
+    if (!address) return undefined;
+
+    const name = this.configService.get<string>('MAIL_WORKSHOPS_FROM_NAME');
+
+    return name ? `"${name}" <${address}>` : address;
+  }
+
   private getRecruitmentFrom(society?: Society | null): string | undefined {
     const soc = society && society !== Society.MAIN ? society : undefined;
     const address =
@@ -201,11 +213,14 @@ export class MailService {
         ? `Your ${params.kind} registration was accepted`
         : `Update on your ${params.kind} registration`;
     const logo = this.getLogoAttachment();
+    const from =
+      params.kind === 'event' ? this.getEventsFrom() : this.getWorkshopsFrom();
+
     await this.sendEmail(
       to,
       subject,
       buildRegistrationResultHtml(params),
-      undefined,
+      from,
       logo ? [logo] : undefined,
     );
   }
