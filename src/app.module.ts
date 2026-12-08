@@ -20,6 +20,7 @@ import { WorkshopsModule } from './workshops/workshops.module';
 import { StorageModule } from './storage/storage.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
 import { AccessModule } from './access/access.module';
+import { RbacModule } from './rbac/rbac.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { AccessModule } from './access/access.module';
     RecruitmentModule,
     WorkshopsModule,
     AccessModule,
+    RbacModule,
   ],
   controllers: [AppController],
   providers: [
