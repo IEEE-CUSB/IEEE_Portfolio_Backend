@@ -29,6 +29,8 @@ const base_config: any = {
   entities: [
     'src/users/entities/user.entity.ts',
     'src/roles/entities/role.entity.ts',
+    'src/roles/entities/permission.entity.ts',
+    'src/roles/entities/role-assignment.entity.ts',
     'src/events/entities/event.entity.ts',
     'src/events/entities/event-image.entity.ts',
     'src/events/entities/event-registration.entity.ts',
@@ -46,6 +48,8 @@ const base_config: any = {
     'src/workshops/entities/workshop-image.entity.ts',
     'src/org-units/entities/org-unit.entity.ts',
     'src/org-units/entities/society.entity.ts',
+    'src/workshops/entities/workshop-session.entity.ts',
+    'src/workshops/entities/session-attendance.entity.ts',
     'src/events/entities/event-question.entity.ts',
     'src/workshops/entities/workshop-question.entity.ts',
   ],
