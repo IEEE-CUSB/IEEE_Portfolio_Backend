@@ -206,6 +206,7 @@ export class AdminEventsController {
       id,
       registrationId,
       updateStatusDto.status,
+      updateStatusDto.message,
     );
   }
 

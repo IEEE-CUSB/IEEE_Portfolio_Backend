@@ -243,6 +243,7 @@ export class AdminWorkshopsController {
       id,
       registrationId,
       updateStatusDto.status,
+      updateStatusDto.message,
     );
   }
 
