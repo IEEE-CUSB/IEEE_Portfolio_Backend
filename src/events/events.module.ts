@@ -2,14 +2,24 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventsController } from './events.controller';
 import { EventsService } from './events.service';
+import { EventsRepository } from './events.repository';
+import { EventRegistrationsRepository } from './event-registrations.repository';
 import { Event } from './entities/event.entity';
 import { EventRegistration } from './entities/event-registration.entity';
 import { EventImage } from './entities/event-image.entity';
+import { EventQuestion } from './entities/event-question.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Event, EventRegistration, EventImage])],
+  imports: [
+    TypeOrmModule.forFeature([
+      Event,
+      EventRegistration,
+      EventImage,
+      EventQuestion,
+    ]),
+  ],
   controllers: [EventsController],
-  providers: [EventsService],
-  exports: [EventsService],
+  providers: [EventsService, EventsRepository, EventRegistrationsRepository],
+  exports: [EventsService, EventsRepository, EventRegistrationsRepository],
 })
 export class EventsModule {}

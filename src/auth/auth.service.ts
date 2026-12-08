@@ -1,6 +1,10 @@
 import {
   BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -16,7 +20,7 @@ import { JwtService } from '@nestjs/jwt';
 import { UsersRepository } from 'src/users/users.repository';
 import { User } from 'src/users/entities/user.entity';
 import { RedisService } from 'src/redis/redis.service';
-import { RedisKeyPrefix } from 'src/redis/redis.constants';
+import { RedisKeyPrefix, OTP_CONFIG } from 'src/redis/redis.constants';
 import { RolesService } from 'src/roles/roles.service';
 import { RoleName } from 'src/roles/entities/role.entity';
 import { MailService } from '../mail/mail.service';
@@ -25,6 +29,7 @@ import {
   ALLOWED_CV_TYPES,
   ALLOWED_MAX_CV_SIZE,
 } from 'src/storage/storage.constants';
+import { normalizeEmail } from 'src/common/utils/normalize-email.util';
 
 enum AuthOtpPurpose {
   EmailVerification = 'emailVerification',
@@ -33,6 +38,7 @@ enum AuthOtpPurpose {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly REDIS_REFRESH_TOKEN_PREFIX =
     process.env.REDIS_REFRESH_TOKEN_PREFIX ?? RedisKeyPrefix.RefreshToken;
   private readonly REDIS_EMAIL_OTP_PREFIX =
@@ -176,6 +182,31 @@ export class AuthService {
       throw new UnauthorizedException(ERROR_MESSAGES.WRONG_CREDENTIALS);
     }
 
+    if (!user.verified_email) {
+      // Always answer with EMAIL_NOT_VERIFIED so the client can show the
+      // verification step, even if a new code could not be sent right now
+      // (send rate limit reached, mail provider error). The user can still
+      // use a code that was sent earlier or request a new one later.
+      let otp_sent = true;
+      try {
+        await this.generateOtp(user.email, AuthOtpPurpose.EmailVerification);
+      } catch (error) {
+        otp_sent = false;
+        console.error(
+          `Could not send verification OTP on login for user ${user.id}:`,
+          error,
+        );
+      }
+
+      throw new ForbiddenException({
+        message: ERROR_MESSAGES.EMAIL_NOT_VERIFIED,
+        code: 'EMAIL_NOT_VERIFIED',
+        email: user.email,
+        otp_sent,
+        error: 'Email not verified',
+      });
+    }
+
     const { access_token, refresh_token } = await this.generateTokens(user_id);
 
     return {
@@ -208,7 +239,9 @@ export class AuthService {
       );
     }
 
-    const emailExists = await this.user_repository.findByEmail(email);
+    const normalizedEmail = normalizeEmail(email);
+
+    const emailExists = await this.user_repository.findByEmail(normalizedEmail);
     if (emailExists) {
       throw new BadRequestException(ERROR_MESSAGES.EMAIL_ALREADY_EXISTS);
     }
@@ -218,13 +251,19 @@ export class AuthService {
       throw new BadRequestException(ERROR_MESSAGES.USERNAME_ALREADY_TAKEN);
     }
 
+    if (cvFile && cvFile.size > ALLOWED_MAX_CV_SIZE) {
+      throw new BadRequestException(
+        `CV file size exceeds the maximum allowed size of ${ALLOWED_MAX_CV_SIZE} bytes`,
+      );
+    }
+
     const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
     const visitorRole = await this.roles_service.findByName(RoleName.VISITOR);
 
     let newUser = await this.user_repository.create({
-      email,
+      email: normalizedEmail,
       username,
       name,
       phone,
@@ -253,9 +292,10 @@ export class AuthService {
           cv_file_key: uploadResult.fileKey,
         });
       } catch (error) {
-        console.error(
-          `Failed to upload CV during registration for user ${newUser.id}:`,
-          error,
+        const err = error as Error;
+        this.logger.error(
+          `Failed to upload CV during registration for user ${newUser.id} (size=${cvFile.size}, mime=${cvFile.mimetype}): ${err?.message}`,
+          err?.stack,
         );
       }
     }
@@ -319,13 +359,51 @@ export class AuthService {
 
     return { access_token };
   }
+  // Helpers for OTP send rate limiting & attempt limits
+  private getSendLimitKey(purpose: AuthOtpPurpose, email: string): string {
+    return `${RedisKeyPrefix.OtpSendLimit}:${purpose}:${email.toLowerCase().trim()}`;
+  }
+
+  private getAttemptsKey(purpose: AuthOtpPurpose, email: string): string {
+    return `${RedisKeyPrefix.OtpAttempts}:${purpose}:${email.toLowerCase().trim()}`;
+  }
+
+  private async enforceSendRateLimit(
+    purpose: AuthOtpPurpose,
+    email: string,
+  ): Promise<void> {
+    const key = this.getSendLimitKey(purpose, email);
+    // INCR + EXPIRE in one atomic script; the window is not reset on later requests
+    const count = await this.redisService.incrWithExpire(
+      key,
+      OTP_CONFIG.SEND_WINDOW_SECONDS,
+    );
+
+    if (count > OTP_CONFIG.MAX_SEND_REQUESTS) {
+      throw new BadRequestException(ERROR_MESSAGES.TOO_MANY_OTP_REQUESTS);
+    }
+  }
 
   private async generateOtp(
     email: string,
     purpose: AuthOtpPurpose,
   ): Promise<{ success: boolean }> {
-    const user = await this.user_repository.findByEmail(email);
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Enforce send rate limit (e.g. max 5 sends per 15 minutes)
+    await this.enforceSendRateLimit(purpose, normalizedEmail);
+
+    const user = await this.user_repository.findByEmail(normalizedEmail);
     if (!user) {
+      // Non-revealing for password reset: silently return success without revealing email doesn't exist
+      if (purpose === AuthOtpPurpose.PasswordReset) {
+        // We need to reset it wether the user exists or not for hackers to not notice the difference
+        await this.redisService.del(
+          this.getAttemptsKey(purpose, normalizedEmail),
+        );
+
+        return { success: true };
+      }
       throw new NotFoundException(ERROR_MESSAGES.USER_NOT_FOUND);
     }
 
@@ -334,7 +412,6 @@ export class AuthService {
     }
 
     const otp = this.generateNumericOtp(6);
-
     const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
     const otpHash = await bcrypt.hash(otp, saltRounds);
 
@@ -348,15 +425,15 @@ export class AuthService {
       otpData,
     );
 
+    // Reset attempts key to 0
+    await this.redisService.del(this.getAttemptsKey(purpose, normalizedEmail));
+
+    // Send the email
     if (purpose === AuthOtpPurpose.EmailVerification) {
-      await this.mailerService.sendEmailVerificationOtp(email, otp);
+      await this.mailerService.sendEmailVerificationOtp(user.email, otp);
     } else if (purpose === AuthOtpPurpose.PasswordReset) {
-      await this.mailerService.sendPasswordResetOtp(email, otp);
+      await this.mailerService.sendPasswordResetOtp(user.email, otp);
     }
-    // For now, just a console log
-    // console.log(
-    //   `[DEV] OTP for ${email} (${purpose}): ${otp} (Expires in 10 minutes)`,
-    // );
 
     return { success: true };
   }
@@ -365,53 +442,107 @@ export class AuthService {
     email: string,
     otp: string,
     purpose: AuthOtpPurpose,
+    consume: boolean = true,
   ): Promise<{ success: boolean }> {
-    const user = await this.user_repository.findByEmail(email);
-    if (!user) {
-      throw new NotFoundException(ERROR_MESSAGES.USER_NOT_FOUND);
-    }
+    const normalizedEmail = normalizeEmail(email);
+    const attemptsKey = this.getAttemptsKey(purpose, normalizedEmail);
 
-    // Retrieve OTP record from Redis
-    const otp_prefix = this.getOtpPrefix(purpose);
-    const otpDataString = await this.redisService.get(
-      `${otp_prefix}:${user.id}`,
+    // 1. Atomically reserve an attempt slot before comparing. Concurrent
+    //    requests each get a distinct count, so none can slip past the limit.
+    const attempts = await this.redisService.incrWithExpire(
+      attemptsKey,
+      this.OTP_TTL,
     );
-    if (!otpDataString) {
+    if (attempts > OTP_CONFIG.MAX_VERIFY_ATTEMPTS) {
+      // await this.redisService.del(otpKey);
+      throw new HttpException(
+        ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const user = await this.user_repository.findByEmail(normalizedEmail);
+    const otpKey = user ? `${this.getOtpPrefix(purpose)}:${user.id}` : null;
+
+    // 2. Retrieve OTP record from Redis
+    const otpDataString = otpKey ? await this.redisService.get(otpKey) : null;
+
+    let otpRecord: { otpHash: string } | null = null;
+
+    if (otpDataString) {
+      try {
+        otpRecord = JSON.parse(otpDataString);
+      } catch {
+        otpRecord = null;
+      }
+    }
+
+    const isOtpValid = otpRecord
+      ? await bcrypt.compare(otp, otpRecord.otpHash)
+      : false;
+
+    // Non-revealing: For password reset check/verify, do not reveal user existence
+    if (!user || !otpKey || !otpDataString || !isOtpValid) {
+      if (attempts >= OTP_CONFIG.MAX_VERIFY_ATTEMPTS) {
+        if (otpKey) await this.redisService.del(otpKey);
+        throw new HttpException(
+          ERROR_MESSAGES.TOO_MANY_OTP_ATTEMPTS,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
       throw new BadRequestException(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN);
     }
 
-    const otpRecord = JSON.parse(otpDataString);
+    // 3. If invalid guess: the attempt is already counted; invalidate if this was the last one
 
-    const isOtpValid = await bcrypt.compare(otp, otpRecord.otpHash);
-    if (!isOtpValid) {
-      throw new BadRequestException(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN);
+    if (consume) {
+      // 4. Atomically consume the OTP: delete it only if it still holds the exact
+      //    value we verified. Only one concurrent request can win this.
+      const consumed = await this.redisService.delIfEquals(
+        otpKey,
+        otpDataString,
+      );
+      if (!consumed) {
+        throw new BadRequestException(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN);
+      }
     }
 
-    // Delete OTP from Redis after successful verification
-    await this.redisService.del(`${otp_prefix}:${user.id}`);
+    // 5. On successful verification: delete attempts counter
+    await this.redisService.del(attemptsKey);
 
-    if (purpose === AuthOtpPurpose.EmailVerification) {
-      await this.user_repository.update(user.id, { verified_email: true });
+    if (consume) {
+      if (purpose === AuthOtpPurpose.EmailVerification) {
+        await this.user_repository.update(user.id, { verified_email: true });
+      }
     }
 
     return { success: true };
   }
 
-  async sendEmailOtpForUser(user_id: string): Promise<{ success: boolean }> {
-    const user = await this.user_repository.findById(user_id);
-    return this.generateOtp(user.email, AuthOtpPurpose.EmailVerification);
+  async sendEmailOtp(email: string): Promise<{ success: boolean }> {
+    return this.generateOtp(email, AuthOtpPurpose.EmailVerification);
   }
 
-  async verifyEmailOtpForUser(
-    user_id: string,
+  async verifyEmailOtp(
+    email: string,
     otp: string,
   ): Promise<{ success: boolean }> {
-    const user = await this.user_repository.findById(user_id);
-    return this.verifyOtp(user.email, otp, AuthOtpPurpose.EmailVerification);
+    return this.verifyOtp(email, otp, AuthOtpPurpose.EmailVerification);
   }
 
   async sendPasswordResetOtp(email: string): Promise<{ success: boolean }> {
     return this.generateOtp(email, AuthOtpPurpose.PasswordReset);
+  }
+
+  /**
+   * Public (no auth) — check if password reset OTP is valid without consuming it.
+   */
+  async checkPasswordResetOtp(
+    email: string,
+    otp: string,
+  ): Promise<{ success: boolean }> {
+    return this.verifyOtp(email, otp, AuthOtpPurpose.PasswordReset, false);
   }
 
   async resetPasswordWithOtp(
@@ -426,22 +557,35 @@ export class AuthService {
       );
     }
 
-    const user = await this.user_repository.findByEmail(email);
+    const normalizedEmail = normalizeEmail(email);
+
+    // 1. Prove possession of the OTP without consuming it, to be sure that this user has an otp in the first place
+    await this.verifyOtp(email, otp, AuthOtpPurpose.PasswordReset, false);
+
+    const user = await this.user_repository.findByEmail(normalizedEmail);
     if (!user) {
-      throw new NotFoundException(ERROR_MESSAGES.USER_NOT_FOUND);
+      // Non-revealing: Throw invalid token instead of User Not Found
+      throw new BadRequestException(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN);
     }
 
-    if (user.password) {
-      const isSamePassword = await bcrypt.compare(password, user.password);
-      if (isSamePassword) {
-        throw new BadRequestException(ERROR_MESSAGES.NEW_PASSWORD_SAME_AS_OLD);
-      }
+    // 2. Only now load the password hash
+    const withPassword = await this.user_repository.findByIdWithPassword(
+      user.id,
+    );
+
+    if (
+      withPassword?.password &&
+      (await bcrypt.compare(password, withPassword.password))
+    ) {
+      throw new BadRequestException(ERROR_MESSAGES.NEW_PASSWORD_SAME_AS_OLD);
     }
 
-    await this.verifyOtp(email, otp, AuthOtpPurpose.PasswordReset);
-
+    // hash first because if anything happens the otp is still not consumed
     const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 10);
     const passwordHash = await bcrypt.hash(password, saltRounds);
+
+    // 3. Consume the OTP, then hash and update as before
+    await this.verifyOtp(email, otp, AuthOtpPurpose.PasswordReset);
 
     await this.user_repository.update(user.id, { password: passwordHash });
 
@@ -501,8 +645,14 @@ export class AuthService {
     const user = await this.user_repository.findByEmail(email);
 
     if (user) {
-      if (!user.google_id) {
-        await this.user_repository.update(user.id, { google_id });
+      // Google has confirmed this email address, so link the account and
+      // mark the email as verified if it was not already.
+      const updates: Partial<User> = {};
+      if (!user.google_id) updates.google_id = google_id;
+      if (!user.verified_email) updates.verified_email = true;
+      if (Object.keys(updates).length > 0) {
+        await this.user_repository.update(user.id, updates);
+        Object.assign(user, updates);
       }
       //login
       const { access_token, refresh_token } = await this.generateTokens(

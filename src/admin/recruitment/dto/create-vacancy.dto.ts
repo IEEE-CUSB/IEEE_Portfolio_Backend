@@ -1,4 +1,13 @@
-import { IsOptional, IsBoolean, IsUUID, ValidateNested, IsArray, IsEnum, IsNumber } from 'class-validator';
+import {
+  IsOptional,
+  IsBoolean,
+  IsUUID,
+  ValidateNested,
+  IsArray,
+  IsEnum,
+  IsNumber,
+  IsString,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { STRING_MAX_LENGTH } from 'src/constants/variables';
@@ -7,8 +16,14 @@ import {
   IsOptionalHumanText,
 } from 'src/decorators/human-text.decorator';
 import { QuestionType } from '../../../recruitment/entities/vacancy-question.entity';
-
+import { Society } from '../../../recruitment/enums/society.enum';
 export class VacancyQuestionDto {
+  // let it carry the id for update purposes, but not required for creation
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @ApiProperty({ example: 'What is your experience with NestJS?' })
   @IsHumanText({
     minLength: 1,
@@ -24,12 +39,18 @@ export class VacancyQuestionDto {
   @ApiPropertyOptional({ example: ['Option 1', 'Option 2'] })
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
   options?: string[];
 
   @ApiPropertyOptional({ example: true })
   @IsOptional()
   @IsBoolean()
   is_required?: boolean;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  allow_multiple_selection?: boolean;
 
   @ApiProperty({ example: 1 })
   @IsNumber()
@@ -48,7 +69,7 @@ export class CreateVacancyDto {
   @ApiPropertyOptional({ example: 'Develop and maintain backend services.' })
   @IsOptionalHumanText({
     minLength: 6,
-    maxLength: 1000,
+    maxLength: 6000,
     fieldLabel: 'description',
   })
   description?: string;
@@ -58,7 +79,10 @@ export class CreateVacancyDto {
   @IsOptional()
   is_open?: boolean;
 
-  @ApiPropertyOptional({ description: 'Category ID for the vacancy', example: 'uuid-string' })
+  @ApiPropertyOptional({
+    description: 'Category ID for the vacancy',
+    example: 'uuid-string',
+  })
   @IsUUID()
   @IsOptional()
   category_id?: string;
@@ -69,4 +93,9 @@ export class CreateVacancyDto {
   @Type(() => VacancyQuestionDto)
   @IsOptional()
   questions?: VacancyQuestionDto[];
+
+  @ApiPropertyOptional({ enum: Society })
+  @IsOptional()
+  @IsEnum(Society)
+  society?: Society;
 }

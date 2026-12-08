@@ -13,6 +13,7 @@ import { EventRegistration } from './event-registration.entity';
 import { EventImage } from './event-image.entity';
 
 import { Category } from '../../categories/entities/category.entity';
+import { EventQuestion } from './event-question.entity';
 
 @Entity('events')
 export class Event {
@@ -81,4 +82,10 @@ export class Event {
 
   @UpdateDateColumn()
   updated_at!: Date;
+
+  @OneToMany(() => EventQuestion, (q) => q.event)
+  questions!: EventQuestion[];
+
+  @Column({ type: 'boolean', default: false })
+  requires_approval!: boolean;
 }
