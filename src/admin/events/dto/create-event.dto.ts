@@ -37,7 +37,7 @@ export class CreateEventDto {
 
   @ApiProperty({
     description: 'Event category',
-    example: 'uuid-string',
+    example: '6259651c-2856-4247-aa98-367ff52cf58d',
   })
   @IsUUID()
   @IsNotEmpty()
