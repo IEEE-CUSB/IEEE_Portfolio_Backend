@@ -21,6 +21,7 @@ import { StorageModule } from './storage/storage.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
 import { AccessModule } from './access/access.module';
 import { RbacModule } from './rbac/rbac.module';
+import { REDIS_CLIENT } from './redis/redis.constants';
 
 @Module({
   imports: [
@@ -43,7 +44,10 @@ import { RbacModule } from './rbac/rbac.module';
     StorageModule,
     RecruitmentModule,
     WorkshopsModule,
-    AccessModule,
+    AccessModule.register({
+      redisToken: REDIS_CLIENT,
+      imports: [RedisModule, PostgreSQLModule],
+    }),
     RbacModule,
   ],
   controllers: [AppController],

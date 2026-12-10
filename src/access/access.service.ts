@@ -9,7 +9,12 @@ import {
 import { ACCESS_CACHE, ACCESS_REPOSITORY } from './access.ports';
 import type { AccessCache, AccessRepository } from './access.ports';
 import { ResolvedGrant } from './access.types';
-import { isActive, resolveGrants } from './coverage';
+import {
+  indexUnits,
+  isActive,
+  resolveGrants,
+  selfAndAncestorIds,
+} from './coverage';
 
 @Injectable()
 export class AccessService {
@@ -112,5 +117,18 @@ export class AccessService {
     const created = await this.cache.get(versionKey(userId));
     if (created === null) throw new Error('could not create cache version');
     return created;
+  }
+
+  /**
+   * Read-up scope: accessible units PLUS all their ancestors. READ ONLY — never use for writes.
+   * Reuses accessibleUnitIds so grant/time-window/inheritDown rules live in exactly one place.
+   */
+  async readableUnitIds(userId: string, permission: string): Promise<string[]> {
+    const accessible = await this.accessibleUnitIds(userId, permission);
+    if (accessible.length === 0) return [];
+    const idx = indexUnits(await this.repo.loadUnits());
+    return [
+      ...new Set(accessible.flatMap((id) => selfAndAncestorIds(id, idx))),
+    ];
   }
 }

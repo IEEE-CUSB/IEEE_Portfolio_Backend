@@ -20,6 +20,7 @@ import { JwtStrategy } from 'src/auth/strategies/jwt.strategy';
 import { ConfigModule } from '@nestjs/config';
 import { UsersModule } from 'src/users/users.module';
 import { StringValue } from 'ms';
+import { RbacModule } from 'src/rbac/rbac.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { StringValue } from 'ms';
     AdminAwardsModule,
     AdminRecruitmentModule,
     AdminWorkshopsModule,
+    RbacModule,
   ],
   providers: [JwtStrategy, JwtAuthMiddleware, AdminMiddleware],
 })
