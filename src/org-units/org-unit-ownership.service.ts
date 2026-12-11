@@ -4,13 +4,14 @@ import { Repository } from 'typeorm';
 import { OrgUnit, OrgUnitType } from './entities/org-unit.entity';
 import type { Instructor } from '../workshops/entities/instructor.entity';
 
-type OwnedResource = 'event' | 'workshop' | 'vacancy';
+type OwnedResource = 'event' | 'workshop' | 'vacancy' | 'award' | 'instructor';
 
 const OWNER_TYPES: Record<OwnedResource, readonly OrgUnitType[]> = {
   event: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
   workshop: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
-  // The legacy vacancy owner enum has MAIN and society codes, but no committees.
   vacancy: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY],
+  award: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
+  instructor: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
 };
 
 @Injectable()

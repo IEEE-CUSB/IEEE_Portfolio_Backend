@@ -21,7 +21,11 @@ describe('AdminWorkshopsService ownership', () => {
   const instructorsRepository = {
     find: findInstructors,
   } as unknown as Repository<Instructor>;
-  const transaction = jest.fn();
+  const saveWorkshop = jest.fn();
+  const transaction = jest.fn(
+    (callback: (manager: { save: jest.Mock }) => Promise<unknown>) =>
+      callback({ save: saveWorkshop }),
+  );
   const dataSource = { transaction } as unknown as DataSource;
   const service = new AdminWorkshopsService(
     workshopsRepository,
@@ -91,5 +95,22 @@ describe('AdminWorkshopsService ownership', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('preserves workshop ownership when an update omits org_unit_id', async () => {
+    const workshop = {
+      id: 'workshop-id',
+      org_unit_id: 'existing-owner',
+      instructors: [],
+      start_time: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      end_time: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      registration_deadline: new Date(),
+    } as Workshop;
+    findWorkshop.mockResolvedValue(workshop);
+    await service.update('workshop-id', { title: 'Updated workshop' });
+
+    expect(workshop.org_unit_id).toBe('existing-owner');
+    expect(saveWorkshop).toHaveBeenCalledWith(workshop);
+    expect(findOrgUnit).not.toHaveBeenCalled();
   });
 });

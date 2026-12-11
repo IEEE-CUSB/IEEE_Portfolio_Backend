@@ -128,18 +128,22 @@ export class AdminEventsService {
   }
 
   async update(id: string, dto: UpdateEventDto) {
-    const { questions, start_time, end_time, registration_deadline, ...rest } =
-      dto;
+    const {
+      questions,
+      start_time,
+      end_time,
+      registration_deadline,
+      org_unit_id,
+      ...rest
+    } = dto;
 
     const event = await this.eventsRepository.findOne({ where: { id } });
     if (!event) throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
 
-    await this.orgUnitOwnershipService.assertOwnerType(
-      dto.org_unit_id,
-      'event',
-    );
+    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'event');
 
     Object.assign(event, rest); // no questions, no date strings
+    if (org_unit_id !== undefined) event.org_unit_id = org_unit_id;
     if (start_time) event.start_time = new Date(start_time);
     if (end_time) event.end_time = new Date(end_time);
     if (registration_deadline)

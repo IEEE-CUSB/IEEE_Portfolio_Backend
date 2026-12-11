@@ -51,6 +51,17 @@ describe('AdminRecruitmentService ownership', () => {
     expect(saveVacancy).toHaveBeenCalledWith(vacancy);
   });
 
+  it('preserves vacancy ownership when an update omits org_unit_id', async () => {
+    await service.updateVacancy('vacancy-id', { title: 'Updated vacancy' });
+
+    expect(preloadVacancy).toHaveBeenCalledWith({
+      id: 'vacancy-id',
+      title: 'Updated vacancy',
+    });
+    expect(vacancy.org_unit_id).toBe('owner-id');
+    expect(findOrgUnit).not.toHaveBeenCalled();
+  });
+
   it('rejects an invalid owner when updating an existing vacancy', async () => {
     findOrgUnit.mockResolvedValue({ id: 'owner-id', type: 'committee' });
 

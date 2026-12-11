@@ -89,20 +89,18 @@ export class AdminRecruitmentService {
   }
 
   async updateVacancy(id: string, dto: UpdateVacancyDto) {
-    const { questions, ...vacancyFields } = dto;
+    const { questions, org_unit_id, ...vacancyFields } = dto;
 
     const vacancy = await this.vacanciesRepository.preload({
       id,
       ...vacancyFields,
+      ...(org_unit_id !== undefined ? { org_unit_id } : {}),
     });
     if (!vacancy) {
       throw new NotFoundException(ERROR_MESSAGES.VACANCY_NOT_FOUND);
     }
 
-    await this.orgUnitOwnershipService.assertOwnerType(
-      vacancyFields.org_unit_id,
-      'vacancy',
-    );
+    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'vacancy');
 
     await this.vacanciesRepository.save(vacancy);
 

@@ -153,7 +153,8 @@ export class AdminWorkshopsService {
   }
 
   async update(id: string, updateWorkshopDto: UpdateWorkshopDto) {
-    const { instructor_ids, questions, ...rest } = updateWorkshopDto;
+    const { instructor_ids, questions, org_unit_id, ...rest } =
+      updateWorkshopDto;
 
     const workshop = await this.workshopsRepository.findOne({
       where: { id },
@@ -165,10 +166,7 @@ export class AdminWorkshopsService {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
 
-    await this.orgUnitOwnershipService.assertOwnerType(
-      rest.org_unit_id,
-      'workshop',
-    );
+    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'workshop');
 
     if (instructor_ids !== undefined) {
       const instructors = await this.instructorsRepository.find({
@@ -190,8 +188,9 @@ export class AdminWorkshopsService {
     }
 
     Object.assign(workshop, rest);
+    if (org_unit_id !== undefined) workshop.org_unit_id = org_unit_id;
 
-    if (rest.org_unit_id !== undefined || instructor_ids !== undefined) {
+    if (org_unit_id !== undefined || instructor_ids !== undefined) {
       this.orgUnitOwnershipService.assertInstructorWorkshopScopes(
         workshop.instructors ?? [],
         workshop.org_unit_id ?? null,

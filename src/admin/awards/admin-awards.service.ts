@@ -25,8 +25,9 @@ export class AdminAwardsService {
   ) {}
 
   async create(createAwardDto: CreateAwardDto) {
-    await this.orgUnitOwnershipService.assertOrgUnitExists(
+    await this.orgUnitOwnershipService.assertOwnerType(
       createAwardDto.org_unit_id,
+      'award',
     );
 
     const award = this.awardsRepository.create({
@@ -40,12 +41,12 @@ export class AdminAwardsService {
 
   async update(id: string, updateAwardDto: UpdateAwardDto) {
     const award = await this.getAwardOrFail(id);
+    const { org_unit_id, ...awardFields } = updateAwardDto;
 
-    await this.orgUnitOwnershipService.assertOrgUnitExists(
-      updateAwardDto.org_unit_id,
-    );
+    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'award');
 
-    Object.assign(award, updateAwardDto);
+    Object.assign(award, awardFields);
+    if (org_unit_id !== undefined) award.org_unit_id = org_unit_id;
 
     return this.awardsRepository.save(award);
   }

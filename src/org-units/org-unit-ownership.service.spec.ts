@@ -24,6 +24,12 @@ describe('OrgUnitOwnershipService', () => {
       ['workshop', OrgUnitType.COMMITTEE],
       ['vacancy', OrgUnitType.BRANCH],
       ['vacancy', OrgUnitType.SOCIETY],
+      ['award', OrgUnitType.BRANCH],
+      ['award', OrgUnitType.SOCIETY],
+      ['award', OrgUnitType.COMMITTEE],
+      ['instructor', OrgUnitType.BRANCH],
+      ['instructor', OrgUnitType.SOCIETY],
+      ['instructor', OrgUnitType.COMMITTEE],
     ] as const)('accepts %s ownership by %s', async (resource, type) => {
       findOrgUnit.mockResolvedValue({ id: 'owner-id', type });
 
@@ -42,6 +48,20 @@ describe('OrgUnitOwnershipService', () => {
         service.assertOwnerType('owner-id', 'vacancy'),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
+
+    it.each(['event', 'workshop', 'vacancy', 'award', 'instructor'] as const)(
+      'rejects an unsupported owner type for %s',
+      async (resource) => {
+        findOrgUnit.mockResolvedValue({
+          id: 'owner-id',
+          type: 'unsupported',
+        });
+
+        await expect(
+          service.assertOwnerType('owner-id', resource),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      },
+    );
 
     it('rejects a nonexistent organization unit', async () => {
       findOrgUnit.mockResolvedValue(null);
