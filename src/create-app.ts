@@ -27,6 +27,10 @@ export async function createApp(): Promise<NestExpressApplication> {
       'http://localhost:5173',
       'http://localhost:3001',
       process.env.FRONTEND_URL || 'http://localhost:8000',
+      // Portals: set their URLs in .env (trailing slash is ignored)
+      ...[process.env.ADMIN_PORTAL_URL, process.env.HR_PORTAL_URL]
+        .map((origin) => origin?.trim().replace(/\/+$/, ''))
+        .filter((origin): origin is string => Boolean(origin)),
     ],
     credentials: true,
     exposedHeaders: ['Content-Disposition'],
