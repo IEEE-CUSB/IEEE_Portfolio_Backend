@@ -5,7 +5,7 @@ import { VacancyQuestionDto } from 'src/admin/recruitment/dto/create-vacancy.dto
 
 export async function syncQuestions<T extends { id: string }>(
   repo: Repository<T>,
-  fk: 'event_id' | 'workshop_id',
+  fk: 'event_id' | 'workshop_id' | 'vacancy_id',
   parentId: string,
   dtos: VacancyQuestionDto[],
 ): Promise<void> {

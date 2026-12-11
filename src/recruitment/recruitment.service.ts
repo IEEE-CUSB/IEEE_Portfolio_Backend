@@ -13,6 +13,14 @@ import { StorageService } from '../storage/storage.service';
 import { JwtService } from '@nestjs/jwt';
 import { ForbiddenException } from '@nestjs/common';
 import { buildApplicationsWorkbook } from './applications-export.builder';
+import {
+  FORM_FILE_PREFIX,
+  validateAnswers,
+} from 'src/common/forms/validate-answers';
+import {
+  QuestionType,
+  VacancyQuestion,
+} from './entities/vacancy-question.entity';
 
 @Injectable()
 export class RecruitmentService {
@@ -209,28 +217,54 @@ export class RecruitmentService {
       throw new BadRequestException(ERROR_MESSAGES.ALREADY_APPLIED);
     }
 
-    if (vacancy.questions && vacancy.questions.length > 0) {
-      const extraData = dto.extra_data || {};
-      for (const question of vacancy.questions) {
-        if (
-          question.is_required &&
-          !extraData[question.question_text] &&
-          !extraData[question.id]
-        ) {
-          throw new BadRequestException(
-            `Missing required answer for question: ${question.question_text}`,
-          );
-        }
-      }
-    }
+    // Same checks as event and workshop registrations. Answers are saved
+    // under each question's id, with the question's text and type.
+    const questions = vacancy.questions ?? [];
+    const snapshot = validateAnswers(
+      questions,
+      this.normalizeLegacyAnswers(questions, dto.extra_data ?? {}),
+    );
 
     const application = this.applicationsRepository.create({
       user_id: userId,
       vacancy_id: vacancyId,
-      extra_data: dto.extra_data,
+      extra_data: snapshot,
     });
 
     return this.applicationsRepository.save(application);
+  }
+
+  /**
+   * Older clients send answers keyed by question text and file answers as
+   * full storage URLs. Map those to question ids and file keys so they pass
+   * the shared checks.
+   */
+  private normalizeLegacyAnswers(
+    questions: VacancyQuestion[],
+    answers: Record<string, any>,
+  ): Record<string, any> {
+    const byText = new Map(questions.map((q) => [q.question_text, q]));
+    const byId = new Map(questions.map((q) => [q.id, q]));
+    const out: Record<string, any> = {};
+
+    for (const [key, value] of Object.entries(answers)) {
+      const question = byId.get(key) ?? byText.get(key);
+      if (!question) {
+        out[key] = value; // unknown keys are rejected by validateAnswers
+        continue;
+      }
+      let normalized = value;
+      if (
+        question.type === QuestionType.FILE &&
+        typeof value === 'string' &&
+        !value.startsWith(FORM_FILE_PREFIX)
+      ) {
+        const idx = value.indexOf(`/${FORM_FILE_PREFIX}`);
+        if (idx !== -1) normalized = value.slice(idx + 1).split('?')[0];
+      }
+      if (out[question.id] === undefined) out[question.id] = normalized;
+    }
+    return out;
   }
 
   async getMyApplications(userId: string) {
