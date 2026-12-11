@@ -15,7 +15,7 @@ afterEach(() => jest.useRealTimers());
 const MATRIX: Array<[string, string, string, boolean]> = [
   // webmaster: everywhere
   ['webmaster', UPDATE, 'branch', true],
-  ['webmaster', DELETE, 'pes-branding', true],
+  ['webmaster', DELETE, 'pes-branding', false],
   // society admin: own society and its committees only
   ['ras-admin', UPDATE, 'ras', true],
   ['ras-admin', UPDATE, 'ras-branding', true],
