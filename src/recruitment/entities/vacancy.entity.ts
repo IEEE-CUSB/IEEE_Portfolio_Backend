@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -13,11 +14,27 @@ import { Application } from './application.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { VacancyQuestion } from './vacancy-question.entity';
 import { Society } from '../enums/society.enum';
+import { OrgUnit } from '../../org-units/entities/org-unit.entity';
 
 @Entity('vacancies')
+@Index('IDX_vacancies_org_unit_id', ['org_unit_id'])
 export class Vacancy {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  org_unit_id!: string | null;
+
+  @ManyToOne(() => OrgUnit, {
+    nullable: true,
+    onUpdate: 'CASCADE',
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({
+    name: 'org_unit_id',
+    foreignKeyConstraintName: 'FK_vacancies_org_unit',
+  })
+  orgUnit!: OrgUnit | null;
 
   @Column()
   title!: string;

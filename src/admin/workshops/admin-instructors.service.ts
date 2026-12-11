@@ -11,6 +11,7 @@ import { CreateInstructorDto } from './dto/create-instructor.dto';
 import { UpdateInstructorDto } from './dto/update-instructor.dto';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
 
 const INSTRUCTORS_MEDIA_FOLDER = resolveMediaFolder(
   'INSTRUCTORS_IMAGES_FILE_NAME',
@@ -23,9 +24,14 @@ export class AdminInstructorsService {
     @InjectRepository(Instructor)
     private readonly instructorsRepository: Repository<Instructor>,
     private readonly mediaService: MediaService,
+    private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
   ) {}
 
   async create(createInstructorDto: CreateInstructorDto) {
+    await this.orgUnitOwnershipService.assertOrgUnitExists(
+      createInstructorDto.org_unit_id,
+    );
+
     const instructor = this.instructorsRepository.create({
       ...createInstructorDto,
       image_url: null,
@@ -35,14 +41,26 @@ export class AdminInstructorsService {
   }
 
   async update(id: string, updateInstructorDto: UpdateInstructorDto) {
-    const instructor = await this.instructorsRepository.preload({
-      id,
-      ...updateInstructorDto,
+    const instructor = await this.instructorsRepository.findOne({
+      where: { id },
+      relations: ['workshops'],
     });
 
     if (!instructor) {
       throw new NotFoundException(ERROR_MESSAGES.INSTRUCTOR_NOT_FOUND);
     }
+
+    if (updateInstructorDto.org_unit_id !== undefined) {
+      await this.orgUnitOwnershipService.assertOrgUnitExists(
+        updateInstructorDto.org_unit_id,
+      );
+      this.orgUnitOwnershipService.assertInstructorWorkshopScopes(
+        instructor.workshops ?? [],
+        updateInstructorDto.org_unit_id ?? null,
+      );
+    }
+
+    Object.assign(instructor, updateInstructorDto);
 
     return this.instructorsRepository.save(instructor);
   }

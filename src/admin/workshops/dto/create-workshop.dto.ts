@@ -77,6 +77,15 @@ export class CreateWorkshopDto {
   @IsNotEmpty()
   category_id!: string;
 
+  @ApiPropertyOptional({
+    description: 'Owning organization unit ID',
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  org_unit_id?: string | null;
+
   @ApiProperty({
     description:
       'Detailed workshop content / syllabus outlining what they will learn',

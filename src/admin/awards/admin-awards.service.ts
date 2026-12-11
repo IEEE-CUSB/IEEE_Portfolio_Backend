@@ -9,6 +9,7 @@ import { UpdateAwardDto } from './dto/update-award.dto';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
 
 const AWARDS_MEDIA_FOLDER = resolveMediaFolder(
   'AWARDS_IMAGES_FILE_NAME',
@@ -20,9 +21,14 @@ export class AdminAwardsService {
   constructor(
     private readonly awardsRepository: AwardsRepository,
     private readonly mediaService: MediaService,
+    private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
   ) {}
 
   async create(createAwardDto: CreateAwardDto) {
+    await this.orgUnitOwnershipService.assertOrgUnitExists(
+      createAwardDto.org_unit_id,
+    );
+
     const award = this.awardsRepository.create({
       ...createAwardDto,
       image_url: null,
@@ -34,6 +40,10 @@ export class AdminAwardsService {
 
   async update(id: string, updateAwardDto: UpdateAwardDto) {
     const award = await this.getAwardOrFail(id);
+
+    await this.orgUnitOwnershipService.assertOrgUnitExists(
+      updateAwardDto.org_unit_id,
+    );
 
     Object.assign(award, updateAwardDto);
 

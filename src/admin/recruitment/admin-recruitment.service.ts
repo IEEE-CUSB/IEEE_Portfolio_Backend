@@ -25,6 +25,7 @@ import { RecruitmentService } from '../../recruitment/recruitment.service';
 import { VacancyQuestion } from 'src/recruitment/entities/vacancy-question.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
 
 const VACANCIES_MEDIA_FOLDER = resolveMediaFolder(
   'VACANCIES_IMAGES_FILE_NAME',
@@ -70,6 +71,7 @@ export class AdminRecruitmentService {
     private readonly mediaService: MediaService,
     @InjectRepository(VacancyQuestion)
     private readonly questionRepo: Repository<VacancyQuestion>,
+    private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
   ) {}
 
   createApplicationShare(vacancyId: string) {
@@ -77,6 +79,11 @@ export class AdminRecruitmentService {
   }
 
   async createVacancy(dto: CreateVacancyDto) {
+    await this.orgUnitOwnershipService.assertOwnerType(
+      dto.org_unit_id,
+      'vacancy',
+    );
+
     const vacancy = this.vacanciesRepository.create(dto);
     return this.vacanciesRepository.save(vacancy);
   }
@@ -91,6 +98,11 @@ export class AdminRecruitmentService {
     if (!vacancy) {
       throw new NotFoundException(ERROR_MESSAGES.VACANCY_NOT_FOUND);
     }
+
+    await this.orgUnitOwnershipService.assertOwnerType(
+      vacancyFields.org_unit_id,
+      'vacancy',
+    );
 
     await this.vacanciesRepository.save(vacancy);
 
