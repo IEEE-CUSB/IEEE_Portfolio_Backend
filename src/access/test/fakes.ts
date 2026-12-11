@@ -16,6 +16,7 @@ export const fixtureUnits = (): UnitNode[] => [
   unit('ras-branding', 'COMMITTEE', 'ras'),
   unit('pes-it', 'COMMITTEE', 'pes'),
   unit('pes-media', 'COMMITTEE', 'pes'),
+  unit('pes-branding', 'COMMITTEE', 'pes'),
 ];
 
 type StoredAssignment = AssignmentRecord & { userId: string; roleId: string };
