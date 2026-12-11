@@ -13,6 +13,7 @@ import { StorageService } from '../storage/storage.service';
 import { JwtService } from '@nestjs/jwt';
 import { ForbiddenException } from '@nestjs/common';
 import { buildApplicationsWorkbook } from './applications-export.builder';
+import { attachFileUrls } from 'src/common/forms/attach-file-urls';
 import {
   FORM_FILE_PREFIX,
   validateAnswers,
@@ -44,7 +45,12 @@ export class RecruitmentService {
     );
     return buildApplicationsWorkbook(
       vacancy,
-      applications,
+      applications.map((app) => ({
+        ...app,
+        extra_data: attachFileUrls(app.extra_data, (key) =>
+          this.storageService.getFileUrl(key),
+        ),
+      })),
       (app) =>
         `${process.env.BACKEND_URL ?? ''}/recruitment/shared-applications/${token}/${app.id}/cv`,
     );
@@ -107,7 +113,9 @@ export class RecruitmentService {
         id: application.id,
         status: application.status,
         created_at: application.created_at,
-        extra_data: application.extra_data,
+        extra_data: attachFileUrls(application.extra_data, (key) =>
+          this.storageService.getFileUrl(key),
+        ),
         other_applications:
           otherApplicationsByUser.get(application.user_id) ?? [],
         user: application.user

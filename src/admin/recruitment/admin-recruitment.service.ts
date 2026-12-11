@@ -27,6 +27,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Vacancy } from 'src/recruitment/entities/vacancy.entity';
 import { syncQuestions } from 'src/common/forms/sync-questions';
+import { attachFileUrls } from 'src/common/forms/attach-file-urls';
 
 const VACANCIES_MEDIA_FOLDER = resolveMediaFolder(
   'VACANCIES_IMAGES_FILE_NAME',
@@ -53,7 +54,10 @@ function formatAnswer(value: unknown): string {
   if (typeof value === 'object') {
     const obj = value as Record<string, unknown>;
     // Answer snapshot: { question, type, answer }
-    if ('answer' in obj) return formatAnswer(obj.answer);
+    if ('answer' in obj) {
+      if (typeof obj.url === 'string') return obj.url; // FILE answers
+      return formatAnswer(obj.answer);
+    }
     // FILE answers: { url, public_id }
     if (typeof obj.url === 'string') return obj.url;
     return JSON.stringify(obj);
@@ -270,11 +274,18 @@ export class AdminRecruitmentService {
 
     // One row per applicant (list is newest-first, so we keep the latest)
     const seenUsers = new Set<string>();
-    const applications = all.filter((app) => {
-      if (seenUsers.has(app.user_id)) return false;
-      seenUsers.add(app.user_id);
-      return true;
-    });
+    const applications = all
+      .filter((app) => {
+        if (seenUsers.has(app.user_id)) return false;
+        seenUsers.add(app.user_id);
+        return true;
+      })
+      .map((app) => ({
+        ...app,
+        extra_data: attachFileUrls(app.extra_data, (key) =>
+          this.storageService.getFileUrl(key),
+        ),
+      }));
 
     const questions: VacancyQuestion[] = [...(vacancy.questions ?? [])].sort(
       (a, b) => a.order - b.order,
