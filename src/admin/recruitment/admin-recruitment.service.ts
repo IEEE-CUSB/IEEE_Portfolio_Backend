@@ -178,6 +178,32 @@ export class AdminRecruitmentService {
     return saved;
   }
 
+  /**
+   * Accept / reject an application from a share link (no account needed).
+   * Same rules and email as the admin action; the signer's name, IP and
+   * device are logged so every decision made through a link is traceable.
+   */
+  async decideSharedApplication(
+    token: string,
+    applicationId: string,
+    status: 'ACCEPTED' | 'REJECTED',
+    signedBy: string,
+    meta: { ip?: string; userAgent?: string },
+    message?: string,
+  ) {
+    await this.recruitmentService.assertSharedApplication(token, applicationId);
+    const saved = await this.updateApplicationStatus(
+      applicationId,
+      status,
+      message,
+    );
+    this.logger.warn(
+      `Share-link decision: application ${applicationId} ${status} ` +
+        `signed by "${signedBy}" ip=${meta.ip ?? 'unknown'} ua="${meta.userAgent ?? 'unknown'}"`,
+    );
+    return { id: saved.id, status: saved.status };
+  }
+
   private async sendDecisionEmail(
     application: Application & { user?: { email?: string; name?: string } },
     status: 'ACCEPTED' | 'REJECTED',

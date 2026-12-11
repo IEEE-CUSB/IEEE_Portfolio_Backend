@@ -1,5 +1,4 @@
 import type { Request, Response } from 'express';
-import { SuperAdminGuard } from 'src/auth/guards/super-admin.guard';
 import {
   Req,
   Controller,
@@ -15,7 +14,6 @@ import {
   ClassSerializerInterceptor,
   Delete,
   UploadedFile,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -249,8 +247,9 @@ export class AdminRecruitmentController {
     res.send(file.fileBuffer);
   }
 
+  // Open to Admins and Super Admins (enforced by AdminMiddleware on /admin/*),
+  // same as viewing an applicant's CV.
   @Get('file/download')
-  @UseGuards(SuperAdminGuard)
   @ApiOperation({ summary: 'Download/View an application file' })
   @ApiOkResponse({ description: 'File downloaded successfully' })
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

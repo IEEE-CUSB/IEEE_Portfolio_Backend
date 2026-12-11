@@ -1,7 +1,20 @@
-import { IsDateString, IsEnum, IsInt, IsNotEmpty, IsUUID, Min, IsBoolean, IsOptional } from 'class-validator';
+import {
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsUUID,
+  Min,
+  IsBoolean,
+  IsOptional,
+  IsArray,
+  ValidateNested,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { STRING_MAX_LENGTH } from 'src/constants/variables';
 import { IsHumanText } from 'src/decorators/human-text.decorator';
+import { VacancyQuestionDto } from 'src/admin/recruitment/dto/create-vacancy.dto';
+import { Type } from 'class-transformer';
 
 export class CreateEventDto {
   @ApiProperty({
@@ -24,7 +37,7 @@ export class CreateEventDto {
 
   @ApiProperty({
     description: 'Event category',
-    example: 'uuid-string',
+    example: '6259651c-2856-4247-aa98-367ff52cf58d',
   })
   @IsUUID()
   @IsNotEmpty()
@@ -71,8 +84,23 @@ export class CreateEventDto {
   @IsDateString()
   registration_deadline!: string;
 
-  @ApiPropertyOptional({ example: true, description: 'Whether the event is publicly visible' })
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Whether the event is publicly visible',
+  })
   @IsBoolean()
   @IsOptional()
   is_published?: boolean;
+
+  @ApiPropertyOptional({ type: () => [VacancyQuestionDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => VacancyQuestionDto)
+  questions?: VacancyQuestionDto[];
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  requires_approval?: boolean;
 }

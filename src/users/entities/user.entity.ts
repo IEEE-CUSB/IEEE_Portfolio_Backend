@@ -31,6 +31,8 @@ export class User {
   @Column('uuid')
   role_id!: string;
 
+  /////////////////////////////
+  // userrole ( Many to One)
   @ManyToOne(() => Role, (role) => role.users, {
     nullable: false,
     onUpdate: 'CASCADE',
@@ -38,6 +40,7 @@ export class User {
   })
   @JoinColumn({ name: 'role_id' })
   role!: Role;
+  ////////////////////////////
 
   @Column({ type: 'varchar', nullable: true })
   image_url!: string | null;

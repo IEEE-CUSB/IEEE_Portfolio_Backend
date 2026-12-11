@@ -60,6 +60,38 @@ export class RecruitmentService {
       payload.vacancyId,
       {},
     );
+
+    // Every applicant's applications to *other* vacancies, so reviewers can
+    // see what else they applied for. Only title + status are exposed: the
+    // answers of other vacancies' forms are not part of this share.
+    const userIds = [
+      ...new Set(applications.map((application) => application.user_id)),
+    ];
+    const otherApplicationsByUser = new Map<
+      string,
+      {
+        id: string;
+        status: string;
+        created_at: Date;
+        vacancy: { id: string; title: string } | null;
+      }[]
+    >();
+    for (const other of await this.applicationsRepository.findByUsers(
+      userIds,
+    )) {
+      if (other.vacancy_id === payload.vacancyId) continue;
+      const list = otherApplicationsByUser.get(other.user_id) ?? [];
+      list.push({
+        id: other.id,
+        status: other.status,
+        created_at: other.created_at,
+        vacancy: other.vacancy
+          ? { id: other.vacancy.id, title: other.vacancy.title }
+          : null,
+      });
+      otherApplicationsByUser.set(other.user_id, list);
+    }
+
     return {
       vacancy: { id: vacancy.id, title: vacancy.title },
       expiresAt: new Date(payload.exp * 1000).toISOString(),
@@ -68,6 +100,8 @@ export class RecruitmentService {
         status: application.status,
         created_at: application.created_at,
         extra_data: application.extra_data,
+        other_applications:
+          otherApplicationsByUser.get(application.user_id) ?? [],
         user: application.user
           ? {
               id: application.user.id,
@@ -98,6 +132,20 @@ export class RecruitmentService {
       throw new NotFoundException('CV not found');
     }
     return this.storageService.getFile(application.user.cv_file_key);
+  }
+
+  /**
+   * Validates a share token and makes sure the application belongs to the
+   * shared vacancy. Used before a decision is taken through a share link.
+   */
+  async assertSharedApplication(token: string, applicationId: string) {
+    const payload = await this.verifyApplicationShare(token);
+    const application =
+      await this.applicationsRepository.findByIdWithUser(applicationId);
+    if (!application || application.vacancy_id !== payload.vacancyId) {
+      throw new NotFoundException('Application not found');
+    }
+    return application;
   }
 
   private async verifyApplicationShare(token: string) {
