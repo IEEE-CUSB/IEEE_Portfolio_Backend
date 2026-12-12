@@ -87,6 +87,15 @@ export class CreateVacancyDto {
   @IsOptional()
   category_id?: string;
 
+  @ApiPropertyOptional({
+    description: 'Owning organization unit ID',
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  org_unit_id?: string | null;
+
   @ApiPropertyOptional({ type: () => [VacancyQuestionDto] })
   @IsArray()
   @ValidateNested({ each: true })

@@ -9,6 +9,7 @@ import { UpdateAwardDto } from './dto/update-award.dto';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
 
 const AWARDS_MEDIA_FOLDER = resolveMediaFolder(
   'AWARDS_IMAGES_FILE_NAME',
@@ -20,9 +21,15 @@ export class AdminAwardsService {
   constructor(
     private readonly awardsRepository: AwardsRepository,
     private readonly mediaService: MediaService,
+    private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
   ) {}
 
   async create(createAwardDto: CreateAwardDto) {
+    await this.orgUnitOwnershipService.assertOwnerType(
+      createAwardDto.org_unit_id,
+      'award',
+    );
+
     const award = this.awardsRepository.create({
       ...createAwardDto,
       image_url: null,
@@ -34,8 +41,12 @@ export class AdminAwardsService {
 
   async update(id: string, updateAwardDto: UpdateAwardDto) {
     const award = await this.getAwardOrFail(id);
+    const { org_unit_id, ...awardFields } = updateAwardDto;
 
-    Object.assign(award, updateAwardDto);
+    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'award');
+
+    Object.assign(award, awardFields);
+    if (org_unit_id !== undefined) award.org_unit_id = org_unit_id;
 
     return this.awardsRepository.save(award);
   }

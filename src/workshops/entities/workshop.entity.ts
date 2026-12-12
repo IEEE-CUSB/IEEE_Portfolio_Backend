@@ -3,6 +3,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   JoinTable,
   ManyToMany,
@@ -17,6 +18,7 @@ import { WorkshopImage } from './workshop-image.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { WorkshopSession } from './workshop-session.entity';
 import { WorkshopQuestion } from './workshop-question.entity';
+import { OrgUnit } from '../../org-units/entities/org-unit.entity';
 
 export interface WorkshopContent {
   sectionTitle: string;
@@ -24,9 +26,24 @@ export interface WorkshopContent {
 }
 
 @Entity('workshops')
+@Index('IDX_workshops_org_unit_id', ['org_unit_id'])
 export class Workshop {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  org_unit_id!: string | null;
+
+  @ManyToOne(() => OrgUnit, {
+    nullable: true,
+    onUpdate: 'CASCADE',
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({
+    name: 'org_unit_id',
+    foreignKeyConstraintName: 'FK_workshops_org_unit',
+  })
+  orgUnit!: OrgUnit | null;
 
   @Column()
   title!: string;

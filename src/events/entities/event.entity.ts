@@ -3,6 +3,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -14,11 +15,27 @@ import { EventImage } from './event-image.entity';
 
 import { Category } from '../../categories/entities/category.entity';
 import { EventQuestion } from './event-question.entity';
+import { OrgUnit } from '../../org-units/entities/org-unit.entity';
 
 @Entity('events')
+@Index('IDX_events_org_unit_id', ['org_unit_id'])
 export class Event {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  org_unit_id!: string | null;
+
+  @ManyToOne(() => OrgUnit, {
+    nullable: true,
+    onUpdate: 'CASCADE',
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({
+    name: 'org_unit_id',
+    foreignKeyConstraintName: 'FK_events_org_unit',
+  })
+  orgUnit!: OrgUnit | null;
 
   @Column()
   title!: string;

@@ -43,6 +43,15 @@ export class CreateEventDto {
   @IsNotEmpty()
   category_id!: string;
 
+  @ApiPropertyOptional({
+    description: 'Owning organization unit ID',
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  org_unit_id?: string | null;
+
   @ApiProperty({
     description: 'Event location',
     example: 'Main Auditorium, Building B',

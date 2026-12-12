@@ -1,5 +1,15 @@
-import { IsInt, IsNotEmpty, IsEnum, Min, Max, IsArray, IsOptional, IsObject } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsEnum,
+  Min,
+  Max,
+  IsArray,
+  IsOptional,
+  IsObject,
+  IsUUID,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { STRING_MAX_LENGTH } from 'src/constants/variables';
 import { AwardSource } from 'src/awards/enums/award-source.enum';
 import { IsHumanText } from 'src/decorators/human-text.decorator';
@@ -59,4 +69,13 @@ export class CreateAwardDto {
   @IsInt()
   @Min(0)
   won_count!: number;
+
+  @ApiPropertyOptional({
+    description: 'Owning organization unit ID',
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  org_unit_id?: string | null;
 }
