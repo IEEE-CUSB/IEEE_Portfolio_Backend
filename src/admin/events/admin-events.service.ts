@@ -22,6 +22,7 @@ import { EventQuestion } from 'src/events/entities/event-question.entity';
 import { syncQuestions } from 'src/common/forms/sync-questions';
 
 import { MailService } from 'src/mail/mail.service';
+import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
 import {
   canTransition,
   RegistrationStatus,
@@ -59,6 +60,7 @@ export class AdminEventsService {
 
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
+    private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
   ) {}
 
   private readonly logger = new Logger(AdminEventsService.name);
@@ -84,6 +86,11 @@ export class AdminEventsService {
 
   async create(dto: CreateEventDto, currentUser: User) {
     const { questions, ...fields } = dto;
+
+    await this.orgUnitOwnershipService.assertOwnerType(
+      fields.org_unit_id,
+      'event',
+    );
 
     const start_time = new Date(fields.start_time);
     const end_time = new Date(fields.end_time);
@@ -121,13 +128,22 @@ export class AdminEventsService {
   }
 
   async update(id: string, dto: UpdateEventDto) {
-    const { questions, start_time, end_time, registration_deadline, ...rest } =
-      dto;
+    const {
+      questions,
+      start_time,
+      end_time,
+      registration_deadline,
+      org_unit_id,
+      ...rest
+    } = dto;
 
     const event = await this.eventsRepository.findOne({ where: { id } });
     if (!event) throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
 
+    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'event');
+
     Object.assign(event, rest); // no questions, no date strings
+    if (org_unit_id !== undefined) event.org_unit_id = org_unit_id;
     if (start_time) event.start_time = new Date(start_time);
     if (end_time) event.end_time = new Date(end_time);
     if (registration_deadline)

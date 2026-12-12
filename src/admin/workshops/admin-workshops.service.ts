@@ -22,6 +22,7 @@ import { resolveMediaFolder } from 'src/media/media.utils';
 import { syncQuestions } from 'src/common/forms/sync-questions';
 import { WorkshopQuestion } from 'src/workshops/entities/workshop-question.entity';
 import { MailService } from 'src/mail/mail.service';
+import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
 import {
   canTransition,
   RegistrationStatus,
@@ -56,6 +57,7 @@ export class AdminWorkshopsService {
 
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
+    private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
   ) {}
   private readonly logger = new Logger(AdminWorkshopsService.name);
 
@@ -85,6 +87,11 @@ export class AdminWorkshopsService {
   async create(createWorkshopDto: CreateWorkshopDto, currentUser: User) {
     const { instructor_ids, questions, ...rest } = createWorkshopDto;
 
+    await this.orgUnitOwnershipService.assertOwnerType(
+      rest.org_unit_id,
+      'workshop',
+    );
+
     const start_time = new Date(rest.start_time);
     const end_time = new Date(rest.end_time);
     const registration_deadline = new Date(rest.registration_deadline);
@@ -109,6 +116,11 @@ export class AdminWorkshopsService {
         );
       }
     }
+
+    this.orgUnitOwnershipService.assertInstructorWorkshopScopes(
+      instructors,
+      rest.org_unit_id ?? null,
+    );
 
     const id = await this.dataSource.transaction(async (m) => {
       const saved = await m.save(
@@ -141,7 +153,8 @@ export class AdminWorkshopsService {
   }
 
   async update(id: string, updateWorkshopDto: UpdateWorkshopDto) {
-    const { instructor_ids, questions, ...rest } = updateWorkshopDto;
+    const { instructor_ids, questions, org_unit_id, ...rest } =
+      updateWorkshopDto;
 
     const workshop = await this.workshopsRepository.findOne({
       where: { id },
@@ -152,6 +165,8 @@ export class AdminWorkshopsService {
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
+
+    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'workshop');
 
     if (instructor_ids !== undefined) {
       const instructors = await this.instructorsRepository.find({
@@ -173,6 +188,14 @@ export class AdminWorkshopsService {
     }
 
     Object.assign(workshop, rest);
+    if (org_unit_id !== undefined) workshop.org_unit_id = org_unit_id;
+
+    if (org_unit_id !== undefined || instructor_ids !== undefined) {
+      this.orgUnitOwnershipService.assertInstructorWorkshopScopes(
+        workshop.instructors ?? [],
+        workshop.org_unit_id ?? null,
+      );
+    }
 
     if (updateWorkshopDto.start_time) {
       workshop.start_time = new Date(updateWorkshopDto.start_time);
