@@ -5,19 +5,24 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
   Unique,
 } from 'typeorm';
 import { Workshop } from './workshop.entity';
+import { SessionAttendance } from './session-attendance.entity';
 
-export enum WorkshopRegistrationStatus {
-  PENDING = 'pending',
-  ACCEPTED = 'accepted',
-  REJECTED = 'rejected',
-  CANCELLED = 'cancelled',
-  ATTENDED = 'attended',
-}
+// export enum WorkshopRegistrationStatus {
+//   PENDING = 'pending',
+//   ACCEPTED = 'accepted',
+//   REJECTED = 'rejected',
+//   CANCELLED = 'cancelled',
+//   ATTENDED = 'attended',
+// }
+
+import { RegistrationStatus } from '../../common/registrations/registration-status';
+export { RegistrationStatus as WorkshopRegistrationStatus };
 
 @Entity('workshop_registrations')
 @Unique('UQ_workshop_registration_unique', ['workshop_id', 'user_id'])
@@ -47,16 +52,30 @@ export class WorkshopRegistration {
   @JoinColumn({ name: 'workshop_id' })
   workshop!: Workshop;
 
+  // @Column({
+  //   type: 'enum',
+  //   enum: WorkshopRegistrationStatus,
+  //   default: WorkshopRegistrationStatus.PENDING,
+  // })
+  // status!: WorkshopRegistrationStatus;
+
   @Column({
     type: 'enum',
-    enum: WorkshopRegistrationStatus,
-    default: WorkshopRegistrationStatus.PENDING,
+    enum: RegistrationStatus,
+    default: RegistrationStatus.PENDING,
   })
-  status!: WorkshopRegistrationStatus;
+  status!: RegistrationStatus;
+
+  /** One row per session this participant was marked for. */
+  @OneToMany(() => SessionAttendance, (attendance) => attendance.registration)
+  attendance!: SessionAttendance[];
 
   @CreateDateColumn()
   created_at!: Date;
 
   @UpdateDateColumn()
   updated_at!: Date;
+
+  @Column({ type: 'jsonb', nullable: true })
+  answers!: Record<string, any> | null;
 }

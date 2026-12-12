@@ -5,89 +5,69 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, SelectQueryBuilder } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
+
 import { Event } from './entities/event.entity';
-import { EventImage } from './entities/event-image.entity';
+import { EventQuestion } from './entities/event-question.entity';
 import {
   EventRegistration,
   EventRegistrationStatus,
 } from './entities/event-registration.entity';
+
+import { EventsRepository } from './events.repository';
+import { EventRegistrationsRepository } from './event-registrations.repository';
+
 import { User } from 'src/users/entities/user.entity';
 import { RoleName } from 'src/roles/entities/role.entity';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
-import { MediaService } from 'src/media/media.service';
-import { resolveMediaFolder } from 'src/media/media.utils';
+
+import { validateAnswers } from 'src/common/forms/validate-answers';
+
+// Registrations that consume event capacity.
+import { SEAT_TAKING } from 'src/common/registrations/registration-status';
 
 @Injectable()
 export class EventsService {
   constructor(
-    @InjectRepository(Event)
-    private readonly eventsRepository: Repository<Event>,
-    @InjectRepository(EventImage)
-    private readonly eventImagesRepository: Repository<EventImage>,
-    @InjectRepository(EventRegistration)
-    private readonly registrationsRepository: Repository<EventRegistration>,
-    private readonly mediaService: MediaService,
+    private readonly eventsRepository: EventsRepository,
+    private readonly registrationsRepository: EventRegistrationsRepository,
+    private readonly dataSource: DataSource,
+
+    @InjectRepository(EventQuestion)
+    private readonly questionsRepository: Repository<EventQuestion>,
   ) {}
 
-  // is_full / remainingSpots / is_registered / registration_id
+  // Capacity and user-specific registration information.
   private async enrichEventWithDetails(event: Event, currentUser?: User) {
-    const registeredCount = await this.registrationsRepository.count({
-      where: {
-        event_id: event.id,
-        status: In([
-          EventRegistrationStatus.REGISTERED,
-          EventRegistrationStatus.ATTENDED,
-        ]),
-      },
-    });
+    const registeredCount = await this.registrationsRepository.countSpotHolding(
+      event.id,
+    );
 
     const remainingSpots = event.capacity - registeredCount;
-    const is_full = remainingSpots <= 0;
 
     const enrichedEvent: any = {
       ...event,
       remainingSpots,
-      is_full,
+      is_full: remainingSpots <= 0,
     };
 
-    // Add user-specific registration info if authenticated
     if (currentUser) {
-      const userRegistration = await this.registrationsRepository.findOne({
-        where: {
-          event_id: event.id,
-          user_id: currentUser.id,
-          status: In([
-            EventRegistrationStatus.REGISTERED,
-            EventRegistrationStatus.ATTENDED,
-            EventRegistrationStatus.WAITLISTED,
-          ]),
-        },
-      });
+      const reg = await this.registrationsRepository.findActiveForUser(
+        event.id,
+        currentUser.id,
+      );
 
-      enrichedEvent.is_registered = !!userRegistration;
-      enrichedEvent.registration = userRegistration || null;
+      enrichedEvent.is_registered =
+        !!reg &&
+        ![
+          EventRegistrationStatus.CANCELLED,
+          EventRegistrationStatus.REJECTED,
+        ].includes(reg.status);
+
+      enrichedEvent.registration = reg;
     }
 
     return enrichedEvent;
-  }
-
-  private async popOneWaitlistedToRegistered(eventId: string) {
-    const [waitlisted] = await this.registrationsRepository.find({
-      where: {
-        event_id: eventId,
-        status: EventRegistrationStatus.WAITLISTED,
-      },
-      order: { created_at: 'ASC' },
-      take: 1,
-    });
-
-    if (waitlisted) {
-      waitlisted.status = EventRegistrationStatus.REGISTERED;
-      await this.registrationsRepository.save(waitlisted);
-
-      // TODO: Send notification to user about registration update
-    }
   }
 
   async findAll(
@@ -99,43 +79,21 @@ export class EventsService {
     category_id?: string,
     include_unpublished?: boolean,
   ) {
-    const skip = (page - 1) * limit;
+    const isAdmin =
+      currentUser?.role?.name === RoleName.ADMIN ||
+      currentUser?.role?.name === RoleName.SUPER_ADMIN;
 
-    const query = this.eventsRepository
-      .createQueryBuilder('event')
-      .leftJoinAndSelect('event.images', 'images')
-      .leftJoinAndSelect('event.category', 'category');
+    const [events, total] = await this.eventsRepository.findAllPaginated(
+      page,
+      limit,
+      {
+        search,
+        location,
+        category_id,
+        publishedOnly: !(isAdmin && include_unpublished),
+      },
+    );
 
-    // Only admins can see unpublished events
-    const isAdmin = currentUser?.role?.name === RoleName.ADMIN || currentUser?.role?.name === RoleName.SUPER_ADMIN;
-    if (!(isAdmin && include_unpublished)) {
-      query.where('event.is_published = :is_published', { is_published: true });
-    }
-
-    query.orderBy('event.start_time', 'ASC')
-      .skip(skip)
-      .take(limit);
-
-    if (search) {
-      query.andWhere(
-        '(event.title ILIKE :search OR event.description ILIKE :search)',
-        { search: `%${search}%` },
-      );
-    }
-
-    if (location) {
-      query.andWhere('event.location ILIKE :location', {
-        location: `%${location}%`,
-      });
-    }
-
-    if (category_id) {
-      query.andWhere('event.category_id = :category_id', { category_id });
-    }
-
-    const [events, total] = await query.getManyAndCount();
-
-    // Enrich events with capacity and registration details
     const enrichedEvents = await Promise.all(
       events.map((event) => this.enrichEventWithDetails(event, currentUser)),
     );
@@ -150,10 +108,7 @@ export class EventsService {
   }
 
   async findOne(id: string, currentUser?: User) {
-    const event = await this.eventsRepository.findOne({
-      where: { id },
-      relations: ['images', 'category'],
-    });
+    const event = await this.eventsRepository.findByIdWithRelations(id);
 
     if (!event) {
       throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
@@ -166,77 +121,113 @@ export class EventsService {
     return event;
   }
 
-  async register(eventId: string, currentUser: User) {
-    const event = await this.eventsRepository.findOne({
-      where: { id: eventId },
+  // Register a user for an event.
+  async register(
+    eventId: string,
+    currentUser: User,
+    answers?: Record<string, any>,
+  ) {
+    return this.dataSource.transaction(async (m) => {
+      // Lock ONLY the event row.
+      const event = await m.findOne(Event, {
+        where: { id: eventId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!event) {
+        throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
+      }
+
+      if (new Date() > event.registration_deadline) {
+        throw new BadRequestException(ERROR_MESSAGES.EVENT_REGISTRATION_CLOSED);
+      }
+
+      // Retrieve registration questions.
+      const questions = await m.find(EventQuestion, {
+        where: { event_id: eventId },
+        order: { order: 'ASC' },
+      });
+
+      // Validate and create an answers snapshot.
+      const snapshot = validateAnswers(questions, answers);
+
+      const existing = await m.findOne(EventRegistration, {
+        where: {
+          event_id: eventId,
+          user_id: currentUser.id,
+        },
+      });
+
+      // Only cancelled registrations can register again.
+      if (existing && existing.status !== EventRegistrationStatus.CANCELLED) {
+        throw new ConflictException(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED);
+      }
+
+      // Count registrations consuming capacity.
+      const taken = await m.count(EventRegistration, {
+        where: {
+          event_id: eventId,
+          status: In(SEAT_TAKING),
+        },
+      });
+
+      if (taken >= event.capacity) {
+        throw new BadRequestException(ERROR_MESSAGES.EVENT_FULL);
+      }
+
+      const status = event.requires_approval
+        ? EventRegistrationStatus.PENDING
+        : EventRegistrationStatus.ACCEPTED;
+
+      const registration =
+        existing ??
+        m.create(EventRegistration, {
+          event_id: eventId,
+          user_id: currentUser.id,
+        });
+
+      Object.assign(registration, {
+        status,
+        answers: snapshot,
+      });
+
+      return m.save(registration);
     });
-
-    if (!event) {
-      throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
-    }
-
-    if (new Date() > event.registration_deadline) {
-      throw new BadRequestException(ERROR_MESSAGES.EVENT_REGISTRATION_CLOSED);
-    }
-
-    const existingRegistration = await this.registrationsRepository.findOne({
-      where: { event_id: eventId, user_id: currentUser.id },
-    });
-
-    if (
-      existingRegistration &&
-      existingRegistration.status !== EventRegistrationStatus.CANCELLED
-    ) {
-      throw new ConflictException(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED);
-    }
-
-    const registeredCount = await this.registrationsRepository.count({
-      where: {
-        event_id: eventId,
-        status: In([
-          EventRegistrationStatus.REGISTERED,
-          EventRegistrationStatus.ATTENDED,
-        ]),
-      },
-    });
-
-    const remainingSpots = event.capacity - registeredCount;
-    const status =
-      remainingSpots <= 0
-        ? EventRegistrationStatus.WAITLISTED
-        : EventRegistrationStatus.REGISTERED;
-
-    if (existingRegistration) {
-      existingRegistration.status = status;
-      return this.registrationsRepository.save(existingRegistration);
-    }
-
-    const registration = this.registrationsRepository.create({
-      event_id: eventId,
-      user_id: currentUser.id,
-      status,
-    });
-
-    return this.registrationsRepository.save(registration);
   }
 
+  // Cancel a registration.
   async cancelRegistration(eventId: string, currentUser: User) {
-    const registration = await this.registrationsRepository.findOne({
-      where: { event_id: eventId, user_id: currentUser.id },
-    });
+    const registration = await this.registrationsRepository.findByEventAndUser(
+      eventId,
+      currentUser.id,
+    );
 
     if (!registration) {
       throw new NotFoundException(ERROR_MESSAGES.EVENT_REGISTRATION_NOT_FOUND);
     }
 
-    if (registration.status !== EventRegistrationStatus.CANCELLED) {
-      registration.status = EventRegistrationStatus.CANCELLED;
-      await this.registrationsRepository.save(registration);
-
-      // After cancellation, try to pop one waitlisted user to registered
-      await this.popOneWaitlistedToRegistered(eventId);
+    if (
+      ![
+        EventRegistrationStatus.PENDING,
+        EventRegistrationStatus.ACCEPTED,
+      ].includes(registration.status)
+    ) {
+      throw new BadRequestException(
+        'Only pending or accepted registrations can be cancelled.',
+      );
     }
 
-    return registration;
+    registration.status = EventRegistrationStatus.CANCELLED;
+
+    return this.registrationsRepository.save(registration);
+  }
+
+  async getQuestions(eventId: string) {
+    const event = await this.eventsRepository.findById(eventId);
+    if (!event) throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
+    return this.questionsRepository.find({
+      where: { event_id: eventId },
+      order: { order: 'ASC' },
+    });
   }
 }
