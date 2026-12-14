@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
+import { normalizeEmail } from 'src/common/utils/normalize-email.util';
 
 @Injectable()
 export class UsersRepository {
@@ -29,6 +30,12 @@ export class UsersRepository {
       return user;
     } catch (error) {
       console.error('Error in findById:', error);
+
+      // Avoiding wrapping NotFoundException in InternalServerErrorException
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+
       throw new InternalServerErrorException(
         ERROR_MESSAGES.FAILED_TO_FETCH_FROM_DB,
       );
@@ -41,7 +48,7 @@ export class UsersRepository {
   ): Promise<User | null> {
     try {
       return await this.userRepository.findOne({
-        where: { email },
+        where: { email: normalizeEmail(email) },
         relations,
       });
     } catch (error) {
@@ -69,6 +76,12 @@ export class UsersRepository {
     }
   }
 
+  /**
+   * Finds a user by ID and includes their password.
+   * @param id The ID of the user to find.
+   * @param relations The relations to include in the query.
+   * @returns A promise resolving to the found user or throwing an error.
+   */
   async findByIdWithPassword(
     id: string,
     relations: string[] = ['role'],
@@ -88,6 +101,11 @@ export class UsersRepository {
       return user;
     } catch (error) {
       console.error('Error in findByIdWithPassword:', error);
+
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+
       throw new InternalServerErrorException(
         ERROR_MESSAGES.FAILED_TO_FETCH_FROM_DB,
       );
@@ -95,6 +113,8 @@ export class UsersRepository {
   }
 
   async create(userData: Partial<User>): Promise<User> {
+    if (userData.email) userData.email = normalizeEmail(userData.email);
+
     try {
       const user = this.userRepository.create(userData);
       const savedUser = await this.userRepository.save(user);
@@ -111,6 +131,8 @@ export class UsersRepository {
    * @returns Updated user entity
    */
   async update(id: string, updateData: Partial<User>): Promise<User> {
+    if (updateData.email) updateData.email = normalizeEmail(updateData.email);
+
     try {
       await this.userRepository.update(id, updateData);
       return await this.findById(id);
@@ -136,6 +158,9 @@ export class UsersRepository {
       };
     } catch (error) {
       console.error('Error in delete:', error);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       throw new InternalServerErrorException(
         ERROR_MESSAGES.FAILED_TO_DELETE_FROM_DB,
       );

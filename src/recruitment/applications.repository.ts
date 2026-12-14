@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Application } from './entities/application.entity';
 import { ApplicationsQueryDto } from 'src/admin/recruitment/dto/applications-query.dto';
 import { paginate, PaginatedResult } from 'src/common/utils/pagination.util';
@@ -79,6 +79,16 @@ export class ApplicationsRepository {
     return this.applicationsRepository.find({
       where: { user_id: userId },
       relations: ['vacancy', 'user'],
+      order: { created_at: 'DESC' },
+    });
+  }
+
+  /** All applications of several users in one query, with their vacancy. */
+  async findByUsers(userIds: string[]): Promise<Application[]> {
+    if (!userIds.length) return [];
+    return this.applicationsRepository.find({
+      where: { user_id: In(userIds) },
+      relations: ['vacancy'],
       order: { created_at: 'DESC' },
     });
   }

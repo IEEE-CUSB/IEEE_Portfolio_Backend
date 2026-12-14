@@ -19,6 +19,7 @@ import { MediaModule } from './media/media.module';
 import { WorkshopsModule } from './workshops/workshops.module';
 import { StorageModule } from './storage/storage.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
+import { AccessModule } from './access/access.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { RecruitmentModule } from './recruitment/recruitment.module';
     StorageModule,
     RecruitmentModule,
     WorkshopsModule,
+    AccessModule,
   ],
   controllers: [AppController],
   providers: [

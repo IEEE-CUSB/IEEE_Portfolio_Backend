@@ -32,6 +32,7 @@ import { randomUUID } from 'crypto';
 @Injectable()
 export class StorageService {
   private s3Client: S3Client;
+  private publicS3Client?: S3Client;
   private config = getR2Config();
   private readonly logger = new Logger(StorageService.name);
 
@@ -66,12 +67,24 @@ export class StorageService {
         accessKeyId: this.config.accessKeyId,
         secretAccessKey: this.config.accessKeySecret,
       },
-      endpoint: this.config.endpoint,
+      endpoint: this.config.internalEndpoint,
       forcePathStyle: true,
     });
 
+    if (this.config.internalEndpoint !== this.config.endpoint) {
+      this.publicS3Client = new S3Client({
+        region: this.config.region,
+        credentials: {
+          accessKeyId: this.config.accessKeyId,
+          secretAccessKey: this.config.accessKeySecret,
+        },
+        endpoint: this.config.endpoint,
+        forcePathStyle: true,
+      });
+    }
+
     this.logger.log(
-      `S3 client initialized for bucket: ${this.config.bucketName} in region ${this.config.region}`,
+      `S3 client initialized for bucket: ${this.config.bucketName} in region ${this.config.region} (endpoint: ${this.config.internalEndpoint})`,
     );
   }
 
@@ -334,7 +347,8 @@ export class StorageService {
         Key: fileKey,
       });
 
-      const presignedUrl = await getSignedUrl(this.s3Client, command, {
+      const signingClient = this.publicS3Client ?? this.s3Client;
+      const presignedUrl = await getSignedUrl(signingClient, command, {
         expiresIn: expirationSeconds,
       });
 
@@ -435,6 +449,9 @@ export class StorageService {
     if (this.s3Client) {
       await this.s3Client.destroy();
       this.logger.log('S3 client destroyed');
+    }
+    if (this.publicS3Client) {
+      await this.publicS3Client.destroy();
     }
   }
 }

@@ -53,7 +53,8 @@ export const admin_create_vacancy_swagger = {
 export const admin_update_vacancy_swagger = {
   operation: {
     summary: 'Update a vacancy',
-    description: 'Admins can update a vacancy and toggle its is_open status.',
+    description:
+      'Admins can update a vacancy, change its open status, and manage its application questions. Omit the questions property to leave existing questions unchanged. Send an empty questions array to remove all questions. Send an array of questions to update the question collection. Null or undefined values for question properties will leave those properties unchanged. To remove a question, omit it from the array.',
   },
   responses: {
     success: {
@@ -148,24 +149,20 @@ export const admin_export_applications_swagger = {
   operation: {
     summary: 'Export applications as Excel',
     description:
-      'Admins can export applications for a specific vacancy to an Excel sheet.',
+      'Exports applications for a vacancy to an .xlsx file: one row per applicant (latest application), with personal info, contact info, status, CV link, and one column per application question. Optional startDate/endDate/search filters match the applications list. Admin only.',
   },
   responses: {
     success: {
       description: 'Excel file exported successfully.',
-      schema: {
-        type: 'string',
-        format: 'binary',
-      },
+      schema: { type: 'string', format: 'binary' },
       headers: {
         'Content-Type': {
           description:
-            'The MIME type of the file (application/vnd.openxmlformats-officedocument.spreadsheetml.sheet)',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           schema: { type: 'string' },
         },
         'Content-Disposition': {
-          description:
-            'Standard header indicating an attachment with a file name',
+          description: 'Attachment with the generated .xlsx filename',
           schema: { type: 'string' },
         },
       },

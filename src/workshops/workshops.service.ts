@@ -4,40 +4,30 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
 import { Workshop } from './entities/workshop.entity';
-import {
-  WorkshopRegistration,
-  WorkshopRegistrationStatus,
-} from './entities/workshop-registration.entity';
+import { WorkshopRegistrationStatus } from './entities/workshop-registration.entity';
 import { User } from 'src/users/entities/user.entity';
 import { RoleName } from 'src/roles/entities/role.entity';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
+import { WorkshopsRepository } from './workshops.repository';
 
 @Injectable()
 export class WorkshopsService {
-  constructor(
-    @InjectRepository(Workshop)
-    private readonly workshopsRepository: Repository<Workshop>,
-    @InjectRepository(WorkshopRegistration)
-    private readonly registrationsRepository: Repository<WorkshopRegistration>,
-  ) {}
+  private readonly activeRegistrationStatuses = [
+    WorkshopRegistrationStatus.PENDING,
+    WorkshopRegistrationStatus.ACCEPTED,
+    WorkshopRegistrationStatus.ATTENDED,
+  ];
+  constructor(private readonly workshopsRepository: WorkshopsRepository) {}
 
   private async enrichWorkshopWithDetails(
     workshop: Workshop,
     currentUser?: User,
   ) {
-    const registeredCount = await this.registrationsRepository.count({
-      where: {
-        workshop_id: workshop.id,
-        status: In([
-          WorkshopRegistrationStatus.PENDING,
-          WorkshopRegistrationStatus.ACCEPTED,
-          WorkshopRegistrationStatus.ATTENDED,
-        ]),
-      },
-    });
+    const registeredCount = await this.workshopsRepository.countRegistrationsByStatuses(
+        workshop.id,
+        this.activeRegistrationStatuses,
+    );
 
     const remainingSpots = Math.max(0, workshop.capacity - registeredCount);
     const is_full = remainingSpots <= 0;
@@ -49,17 +39,11 @@ export class WorkshopsService {
     };
 
     if (currentUser) {
-      const userRegistration = await this.registrationsRepository.findOne({
-        where: {
-          workshop_id: workshop.id,
-          user_id: currentUser.id,
-          status: In([
-            WorkshopRegistrationStatus.PENDING,
-            WorkshopRegistrationStatus.ACCEPTED,
-            WorkshopRegistrationStatus.ATTENDED,
-          ]),
-        },
-      });
+      const userRegistration = await this.workshopsRepository.findRegistrationByWorkshopAndUser(
+          workshop.id,
+          currentUser.id,
+          this.activeRegistrationStatuses,
+        );
 
       enrichedWorkshop.is_registered = !!userRegistration;
       enrichedWorkshop.registration_id = userRegistration?.id || null;
@@ -78,74 +62,43 @@ export class WorkshopsService {
     category_id?: string,
     include_unpublished?: boolean,
   ) {
-    const skip = (page - 1) * limit;
 
-    const qb = this.workshopsRepository
-      .createQueryBuilder('workshop')
-      .leftJoinAndSelect('workshop.images', 'images')
-      .leftJoinAndSelect('workshop.instructors', 'instructors')
-      .leftJoinAndSelect('workshop.category', 'category');
+    const isAdmin =
+      currentUser?.role?.name === RoleName.ADMIN ||
+      currentUser?.role?.name === RoleName.SUPER_ADMIN;
 
-    const isAdmin = currentUser?.role?.name === RoleName.ADMIN || currentUser?.role?.name === RoleName.SUPER_ADMIN;
-    if (!(isAdmin && include_unpublished)) {
-      qb.where('workshop.is_published = :is_published', { is_published: true });
-    }
-
-    qb.orderBy('workshop.start_time', 'ASC')
-      .skip(skip)
-      .take(limit);
-
-    if (search) {
-      qb.andWhere(
-        '(workshop.title ILIKE :search OR workshop.description ILIKE :search)',
-        { search: `%${search}%` },
+    const paginatedWorkshops = await this.workshopsRepository.findAllPaginated(
+        page,
+        limit,
+        Boolean(isAdmin && include_unpublished),
+        search,
+        location,
+        category_id,
+      
       );
-    }
-
-    if (location) {
-      qb.andWhere('workshop.location ILIKE :location', {
-        location: `%${location}%`,
-      });
-    }
-
-    if (category_id) {
-      qb.andWhere('workshop.category_id = :category_id', { category_id });
-    }
-
-    const [workshops, total] = await qb.getManyAndCount();
 
     const enrichedWorkshops = await Promise.all(
-      workshops.map((workshop) =>
+      paginatedWorkshops.items.map((workshop) =>
         this.enrichWorkshopWithDetails(workshop, currentUser),
       ),
     );
 
     return {
+      ...paginatedWorkshops,
       data: enrichedWorkshops,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
     };
   }
 
   async findOne(id: string, currentUser?: User) {
-    const workshop = await this.workshopsRepository.findOne({
-      where: { id },
-      relations: ['images', 'instructors', 'category'],
-    });
-
+    const workshop = await this.workshopsRepository.findByIdWithRelations(id);
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
-
     return this.enrichWorkshopWithDetails(workshop, currentUser);
   }
 
   async register(workshopId: string, currentUser: User) {
-    const workshop = await this.workshopsRepository.findOne({
-      where: { id: workshopId },
-    });
+    const workshop = await this.workshopsRepository.findById(workshopId);
 
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
@@ -157,24 +110,21 @@ export class WorkshopsService {
       );
     }
 
-    const registeredCount = await this.registrationsRepository.count({
-      where: {
-        workshop_id: workshopId,
-        status: In([
-          WorkshopRegistrationStatus.PENDING,
-          WorkshopRegistrationStatus.ACCEPTED,
-          WorkshopRegistrationStatus.ATTENDED,
-        ]),
-      },
-    });
+    const registeredCount =
+      await this.workshopsRepository.countRegistrationsByStatuses(
+        workshopId,
+        this.activeRegistrationStatuses,
+    );
 
     if (registeredCount >= workshop.capacity) {
       throw new BadRequestException(ERROR_MESSAGES.WORKSHOP_FULL);
     }
 
-    const existingRegistration = await this.registrationsRepository.findOne({
-      where: { workshop_id: workshopId, user_id: currentUser.id },
-    });
+    const existingRegistration =
+      await this.workshopsRepository.findRegistrationByWorkshopAndUser(
+        workshopId,
+        currentUser.id,
+    );
 
     if (
       existingRegistration &&
@@ -186,23 +136,24 @@ export class WorkshopsService {
 
     if (existingRegistration) {
       existingRegistration.status = WorkshopRegistrationStatus.PENDING;
-      return this.registrationsRepository.save(existingRegistration);
+      return this.workshopsRepository.saveRegistration(existingRegistration);
     }
 
-    const registration = this.registrationsRepository.create({
+    const registration = this.workshopsRepository.createRegistration({
       workshop_id: workshopId,
       user_id: currentUser.id,
       status: WorkshopRegistrationStatus.PENDING,
     });
 
-    return this.registrationsRepository.save(registration);
+    return this.workshopsRepository.saveRegistration(registration);
   }
 
   async cancelRegistration(workshopId: string, currentUser: User) {
-    const registration = await this.registrationsRepository.findOne({
-      where: { workshop_id: workshopId, user_id: currentUser.id },
-    });
-
+    const registration =
+      await this.workshopsRepository.findRegistrationByWorkshopAndUser(
+        workshopId,
+        currentUser.id,
+      );
     if (!registration) {
       throw new NotFoundException(
         ERROR_MESSAGES.WORKSHOP_REGISTRATION_NOT_FOUND,
@@ -219,8 +170,6 @@ export class WorkshopsService {
     }
 
     registration.status = WorkshopRegistrationStatus.CANCELLED;
-    await this.registrationsRepository.save(registration);
-
-    return registration;
+    return this.workshopsRepository.saveRegistration(registration);
   }
 }

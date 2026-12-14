@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
-import { Req,  
+import {
+  Req,
   Controller,
   Get,
   Post,
@@ -77,6 +78,7 @@ export class AdminRecruitmentController {
 
   @Patch('vacancies/:id')
   @ApiOperation(admin_update_vacancy_swagger.operation)
+  @ApiBody({ type: UpdateVacancyDto })
   @ApiOkResponse(admin_update_vacancy_swagger.responses.success)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.VACANCY_NOT_FOUND)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -116,6 +118,12 @@ export class AdminRecruitmentController {
     return this.adminRecruitmentService.getApplications(vacancyId, query);
   }
 
+  @Post('vacancies/:id/applications/share')
+  @ResponseMessage('Read-only application share link created')
+  createApplicationShare(@Param('id', ParseUUIDPipe) vacancyId: string) {
+    return this.adminRecruitmentService.createApplicationShare(vacancyId);
+  }
+
   @Patch('applications/:id/status')
   @ApiOperation(admin_update_application_status_swagger.operation)
   @ApiOkResponse(admin_update_application_status_swagger.responses.success)
@@ -128,10 +136,17 @@ export class AdminRecruitmentController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateApplicationStatusDto,
   ) {
-    return this.adminRecruitmentService.updateApplicationStatus(id, dto.status);
+    return this.adminRecruitmentService.updateApplicationStatus(
+      id,
+      dto.status,
+      dto.message,
+    );
   }
 
   @Get('vacancies/:id/applications/export/excel')
+  @ApiProduces(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
   @ApiOperation(admin_export_applications_swagger.operation)
   @ApiOkResponse(admin_export_applications_swagger.responses.success)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.VACANCY_NOT_FOUND)
@@ -140,24 +155,27 @@ export class AdminRecruitmentController {
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
   async exportApplicationsToExcel(
     @Param('id', ParseUUIDPipe) vacancyId: string,
     @Res() res: Response,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('search') search?: string,
   ) {
     const file = await this.adminRecruitmentService.exportApplicationsToExcel(
       vacancyId,
       startDate,
       endDate,
+      search,
     );
 
     res.set({
       'Content-Type':
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${file.fileName}"`,
+      'Content-Disposition': `attachment; filename="${file.fileName}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+      'Cache-Control': 'no-store', // always the latest data
     });
-
     res.send(file.fileBuffer);
   }
 
@@ -229,6 +247,8 @@ export class AdminRecruitmentController {
     res.send(file.fileBuffer);
   }
 
+  // Open to Admins and Super Admins (enforced by AdminMiddleware on /admin/*),
+  // same as viewing an applicant's CV.
   @Get('file/download')
   @ApiOperation({ summary: 'Download/View an application file' })
   @ApiOkResponse({ description: 'File downloaded successfully' })
