@@ -21,6 +21,11 @@ function formatAnswer(value: unknown): string {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'object') {
     const obj = value as Record<string, unknown>;
+    // Answer snapshot: { question, type, answer }
+    if ('answer' in obj) {
+      if (typeof obj.url === 'string') return obj.url; // FILE answers
+      return formatAnswer(obj.answer);
+    }
     if (typeof obj.url === 'string') return obj.url; // FILE answers
     return JSON.stringify(obj);
   }
