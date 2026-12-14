@@ -28,6 +28,7 @@ import { Repository } from 'typeorm';
 import { Vacancy } from 'src/recruitment/entities/vacancy.entity';
 import { syncQuestions } from 'src/common/forms/sync-questions';
 import { attachFileUrls } from 'src/common/forms/attach-file-urls';
+import { getFrontendUrl } from 'src/common/utils/origins.util';
 
 const VACANCIES_MEDIA_FOLDER = resolveMediaFolder(
   'VACANCIES_IMAGES_FILE_NAME',
@@ -151,7 +152,7 @@ export class AdminRecruitmentService {
     for (const app of items) {
       if (app.user?.cv_file_key) {
         (app as ApplicationWithCvUrl).cv_url =
-          `${process.env.FRONTEND_URL || 'http://localhost:3000'}/${app.id}/cv`;
+          `${getFrontendUrl()}/${app.id}/cv`;
       }
     }
 
@@ -358,7 +359,7 @@ export class AdminRecruitmentService {
         cv: u?.cv_file_key
           ? {
               text: 'View CV',
-              hyperlink: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/${app.id}/cv`,
+              hyperlink: `${getFrontendUrl()}/${app.id}/cv`,
             }
           : '',
       };
