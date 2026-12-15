@@ -131,6 +131,15 @@ export class SharedRegistrationsService {
     );
   }
 
+  /**
+   * Excel for admins. CV links in the file point to a fresh 7-day share
+   * link, so they open without an admin login.
+   */
+  async exportExcelForAdmin(kind: ShareKind, targetId: string) {
+    const { token } = await this.createShare(kind, targetId);
+    return this.exportExcel(token);
+  }
+
   async decide(
     token: string,
     registrationId: string,
