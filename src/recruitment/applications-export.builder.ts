@@ -3,34 +3,7 @@ import * as ExcelJS from 'exceljs';
 import { Vacancy } from './entities/vacancy.entity';
 import { Application } from './entities/application.entity';
 import { VacancyQuestion } from './entities/vacancy-question.entity';
-
-/** Prevent CSV/Excel formula injection from user-supplied text. */
-function safeCell(value: unknown): string | number {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'number') return value;
-  const text = String(value);
-  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-}
-
-/** Turns any stored answer shape into readable text. */
-function formatAnswer(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '';
-  if (Array.isArray(value)) {
-    return value.map(formatAnswer).filter(Boolean).join(', ');
-  }
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'object') {
-    const obj = value as Record<string, unknown>;
-    // Answer snapshot: { question, type, answer }
-    if ('answer' in obj) {
-      if (typeof obj.url === 'string') return obj.url; // FILE answers
-      return formatAnswer(obj.answer);
-    }
-    if (typeof obj.url === 'string') return obj.url; // FILE answers
-    return JSON.stringify(obj);
-  }
-  return String(value);
-}
+import { formatAnswer, safeCell } from 'src/common/forms/excel-cells';
 
 const fmtDate = (d: Date) => d.toISOString().replace('T', ' ').slice(0, 19);
 

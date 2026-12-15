@@ -19,6 +19,7 @@ import { MediaModule } from './media/media.module';
 import { WorkshopsModule } from './workshops/workshops.module';
 import { StorageModule } from './storage/storage.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
+import { SharedRegistrationsModule } from './shared-registrations/shared-registrations.module';
 import { AccessModule } from './access/access.module';
 
 @Module({
@@ -43,6 +44,7 @@ import { AccessModule } from './access/access.module';
     RecruitmentModule,
     WorkshopsModule,
     AccessModule,
+    SharedRegistrationsModule,
   ],
   controllers: [AppController],
   providers: [
