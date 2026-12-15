@@ -427,4 +427,22 @@ describe('Shared registrations (e2e)', () => {
     expect(res.headers['content-type']).toContain('spreadsheetml');
     expect(res.headers['content-disposition']).toContain('Robotics');
   });
+  it('lets admins download event and workshop registrations as Excel', async () => {
+    const ev = await http()
+      .get(`/admin/events/${EVENT_ID}/registrations/export/excel`)
+      .buffer(true);
+    expect(ev.status).toBe(200);
+    expect(ev.headers['content-type']).toContain('spreadsheetml');
+    expect(ev.headers['content-disposition']).toContain('Robotics');
+    const ws = await http()
+      .get(`/admin/workshops/${WORKSHOP_ID}/registrations/export/excel`)
+      .buffer(true);
+    expect(ws.status).toBe(200);
+    expect(ws.headers['content-disposition']).toContain('Embedded');
+    const missing = '99999999-9999-4999-8999-999999999999';
+    expect(
+      (await http().get(`/admin/events/${missing}/registrations/export/excel`))
+        .status,
+    ).toBe(404);
+  });
 });
