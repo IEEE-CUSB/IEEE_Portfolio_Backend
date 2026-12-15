@@ -40,6 +40,7 @@ import {
   admin_delete_award_image_swagger,
 } from './admin-awards.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import { ApiRequiredPermissions } from 'src/decorators/api-required-permissions.decorator';
 
 @ApiTags('admin/awards')
 @Controller('admin/awards')
@@ -48,6 +49,7 @@ export class AdminAwardsController {
   constructor(private readonly adminAwardsService: AdminAwardsService) {}
 
   @Post()
+  @ApiRequiredPermissions('award:create')
   @ApiOperation(admin_create_award_swagger.operation)
   @ApiCreatedResponse(admin_create_award_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -59,6 +61,7 @@ export class AdminAwardsController {
   }
 
   @Patch(':id')
+  @ApiRequiredPermissions('award:update')
   @ApiOperation(admin_update_award_swagger.operation)
   @ApiOkResponse(admin_update_award_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -74,6 +77,7 @@ export class AdminAwardsController {
   }
 
   @Post(':id/image')
+  @ApiRequiredPermissions('award:update', 'media:upload')
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_award_image_swagger.body)
@@ -92,6 +96,7 @@ export class AdminAwardsController {
   }
 
   @Delete(':id/image')
+  @ApiRequiredPermissions('award:update', 'media:delete')
   @ApiOperation(admin_delete_award_image_swagger.operation)
   @ApiOkResponse(admin_delete_award_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -104,6 +109,7 @@ export class AdminAwardsController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('award:delete')
   @ApiOperation(admin_delete_award_swagger.operation)
   @ApiOkResponse(admin_delete_award_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

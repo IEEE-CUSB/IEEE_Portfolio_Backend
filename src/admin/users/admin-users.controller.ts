@@ -48,6 +48,10 @@ import {
 } from './admin-users.swagger';
 import { SuperAdminGuard } from 'src/auth/guards/super-admin.guard';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
+import {
+  ApiPermissionNote,
+  ApiRequiredPermissions,
+} from 'src/decorators/api-required-permissions.decorator';
 
 @ApiTags('admin/users')
 @Controller('admin/users')
@@ -56,6 +60,7 @@ export class AdminUsersController {
   constructor(private readonly adminUsersService: AdminUsersService) {}
 
   @Get()
+  @ApiRequiredPermissions('user:read')
   @ApiOperation(admin_get_all_users_swagger.operation)
   @ApiOkResponse(admin_get_all_users_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -115,6 +120,7 @@ export class AdminUsersController {
   }
 
   @Get(':id')
+  @ApiRequiredPermissions('user:read')
   @ApiOperation(admin_get_user_swagger.operation)
   @ApiOkResponse(admin_get_user_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -127,6 +133,7 @@ export class AdminUsersController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('user:delete')
   @ApiOperation(admin_delete_user_swagger.operation)
   @ApiOkResponse(admin_delete_user_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -139,6 +146,7 @@ export class AdminUsersController {
   }
 
   @Get(':id/applications')
+  @ApiRequiredPermissions('application:read')
   @ApiOperation(admin_get_user_applications_swagger.operation)
   @ApiOkResponse(admin_get_user_applications_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -151,6 +159,7 @@ export class AdminUsersController {
   }
 
   @Get(':userId/cv/download')
+  @ApiRequiredPermissions('user:cv:download')
   @ApiOperation(admin_download_cv_swagger.operation)
   @ApiOkResponse(admin_download_cv_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -174,6 +183,9 @@ export class AdminUsersController {
   }
 
   @Patch(':id/role')
+  @ApiPermissionNote(
+    'This changes the legacy users.role_id field and remains protected by SuperAdminGuard; it is not a scoped role_assignments grant.',
+  )
   @UseGuards(SuperAdminGuard)
   @UseInterceptors(ClassSerializerInterceptor)
   @ApiOperation(admin_update_user_role_swagger.operation)

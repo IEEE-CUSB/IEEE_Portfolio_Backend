@@ -41,6 +41,7 @@ import {
   admin_delete_committee_member_image_swagger,
 } from './admin-committee-members.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import { ApiRequiredPermissions } from 'src/decorators/api-required-permissions.decorator';
 
 @ApiTags('admin/committees/members')
 @Controller('admin/committees/members')
@@ -51,6 +52,7 @@ export class AdminCommitteeMembersController {
   ) {}
 
   @Post()
+  @ApiRequiredPermissions('committee:update')
   @ApiOperation(admin_create_committee_member_swagger.operation)
   @ApiCreatedResponse(admin_create_committee_member_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -63,6 +65,7 @@ export class AdminCommitteeMembersController {
   }
 
   @Patch(':id')
+  @ApiRequiredPermissions('committee:update')
   @ApiOperation(admin_update_committee_member_swagger.operation)
   @ApiOkResponse(admin_update_committee_member_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -82,6 +85,7 @@ export class AdminCommitteeMembersController {
   }
 
   @Post(':id/image')
+  @ApiRequiredPermissions('committee:update', 'media:upload')
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_committee_member_image_swagger.body)
@@ -102,6 +106,7 @@ export class AdminCommitteeMembersController {
   }
 
   @Delete(':id/image')
+  @ApiRequiredPermissions('committee:update', 'media:delete')
   @ApiOperation(admin_delete_committee_member_image_swagger.operation)
   @ApiOkResponse(admin_delete_committee_member_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -114,6 +119,7 @@ export class AdminCommitteeMembersController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('committee:update')
   @ApiOperation(admin_delete_committee_member_swagger.operation)
   @ApiOkResponse(admin_delete_committee_member_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

@@ -40,6 +40,7 @@ import {
   admin_delete_board_member_image_swagger,
 } from './admin-board.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import { ApiRequiredPermissions } from 'src/decorators/api-required-permissions.decorator';
 
 @ApiTags('admin/board')
 @Controller('admin/board')
@@ -48,6 +49,7 @@ export class AdminBoardController {
   constructor(private readonly adminBoardService: AdminBoardService) {}
 
   @Post()
+  @ApiRequiredPermissions('board:create')
   @ApiOperation(admin_create_board_member_swagger.operation)
   @ApiCreatedResponse(admin_create_board_member_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -59,6 +61,7 @@ export class AdminBoardController {
   }
 
   @Patch(':id')
+  @ApiRequiredPermissions('board:update')
   @ApiOperation(admin_update_board_member_swagger.operation)
   @ApiOkResponse(admin_update_board_member_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -74,6 +77,7 @@ export class AdminBoardController {
   }
 
   @Post(':id/image')
+  @ApiRequiredPermissions('board:update', 'media:upload')
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_board_member_image_swagger.body)
@@ -92,6 +96,7 @@ export class AdminBoardController {
   }
 
   @Delete(':id/image')
+  @ApiRequiredPermissions('board:update', 'media:delete')
   @ApiOperation(admin_delete_board_member_image_swagger.operation)
   @ApiOkResponse(admin_delete_board_member_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -104,6 +109,7 @@ export class AdminBoardController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('board:delete')
   @ApiOperation(admin_delete_board_member_swagger.operation)
   @ApiOkResponse(admin_delete_board_member_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

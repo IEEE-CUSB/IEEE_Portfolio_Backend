@@ -55,6 +55,10 @@ import {
   admin_delete_vacancy_swagger,
   admin_view_application_cv_swagger,
 } from './admin-recruitment.swagger';
+import {
+  ApiPermissionNote,
+  ApiRequiredPermissions,
+} from '../../decorators/api-required-permissions.decorator';
 
 @ApiTags('admin/recruitment')
 @Controller('admin/recruitment')
@@ -66,6 +70,10 @@ export class AdminRecruitmentController {
   ) {}
 
   @Post('vacancies')
+  @ApiRequiredPermissions('vacancy:create')
+  @ApiPermissionNote(
+    'Setting is_open=true (opening the vacancy) also requires vacancy:open_close.',
+  )
   @ApiOperation(admin_create_vacancy_swagger.operation)
   @ApiCreatedResponse(admin_create_vacancy_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -77,6 +85,7 @@ export class AdminRecruitmentController {
   }
 
   @Patch('vacancies/:id')
+  @ApiRequiredPermissions('vacancy:update')
   @ApiOperation(admin_update_vacancy_swagger.operation)
   @ApiBody({ type: UpdateVacancyDto })
   @ApiOkResponse(admin_update_vacancy_swagger.responses.success)
@@ -93,6 +102,9 @@ export class AdminRecruitmentController {
   }
 
   @Get('vacancies')
+  @ApiPermissionNote(
+    'The current catalog has no vacancy:read permission.',
+  )
   @ApiOperation(admin_get_vacancies_swagger.operation)
   @ApiOkResponse(admin_get_vacancies_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -104,6 +116,7 @@ export class AdminRecruitmentController {
   }
 
   @Get('vacancies/:id/applications')
+  @ApiRequiredPermissions('application:read')
   @ApiOperation(admin_get_applications_swagger.operation)
   @ApiOkResponse(admin_get_applications_swagger.responses.success)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.VACANCY_NOT_FOUND)
@@ -119,12 +132,14 @@ export class AdminRecruitmentController {
   }
 
   @Post('vacancies/:id/applications/share')
+  @ApiRequiredPermissions('application:read')
   @ResponseMessage('Read-only application share link created')
   createApplicationShare(@Param('id', ParseUUIDPipe) vacancyId: string) {
     return this.adminRecruitmentService.createApplicationShare(vacancyId);
   }
 
   @Patch('applications/:id/status')
+  @ApiRequiredPermissions('application:review')
   @ApiOperation(admin_update_application_status_swagger.operation)
   @ApiOkResponse(admin_update_application_status_swagger.responses.success)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.APPLICATION_NOT_FOUND)
@@ -144,6 +159,7 @@ export class AdminRecruitmentController {
   }
 
   @Get('vacancies/:id/applications/export/excel')
+  @ApiRequiredPermissions('application:export')
   @ApiProduces(
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   )
@@ -180,6 +196,7 @@ export class AdminRecruitmentController {
   }
 
   @Delete('vacancies/:id')
+  @ApiRequiredPermissions('vacancy:delete')
   @ApiOperation(admin_delete_vacancy_swagger.operation)
   @ApiOkResponse(admin_delete_vacancy_swagger.responses.success)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.VACANCY_NOT_FOUND)
@@ -192,6 +209,7 @@ export class AdminRecruitmentController {
   }
 
   @Post('vacancies/:id/image')
+  @ApiRequiredPermissions('vacancy:update', 'media:upload')
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -217,6 +235,7 @@ export class AdminRecruitmentController {
   }
 
   @Delete('vacancies/:id/image')
+  @ApiRequiredPermissions('vacancy:update', 'media:delete')
   @ApiOperation({ summary: 'Remove vacancy image' })
   @ApiOkResponse({ description: 'Image removed successfully' })
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.VACANCY_NOT_FOUND)
@@ -229,6 +248,7 @@ export class AdminRecruitmentController {
   }
 
   @Get('applications/:id/cv')
+  @ApiRequiredPermissions('application:read', 'user:cv:download')
   @ApiOperation(admin_view_application_cv_swagger.operation)
   @ApiProduces('application/pdf', 'application/octet-stream')
   @ApiOkResponse(admin_view_application_cv_swagger.responses.success)
@@ -250,6 +270,7 @@ export class AdminRecruitmentController {
   // Open to Admins and Super Admins (enforced by AdminMiddleware on /admin/*),
   // same as viewing an applicant's CV.
   @Get('file/download')
+  @ApiRequiredPermissions('application:read', 'user:cv:download')
   @ApiOperation({ summary: 'Download/View an application file' })
   @ApiOkResponse({ description: 'File downloaded successfully' })
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

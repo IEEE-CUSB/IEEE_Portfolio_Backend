@@ -34,6 +34,10 @@ import {
   admin_delete_committee_swagger,
 } from './admin-committees.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import {
+  ApiPermissionNote,
+  ApiRequiredPermissions,
+} from 'src/decorators/api-required-permissions.decorator';
 
 @ApiTags('admin/committees')
 @Controller('admin/committees')
@@ -44,6 +48,7 @@ export class AdminCommitteesController {
   ) {}
 
   @Post()
+  @ApiRequiredPermissions('committee:create')
   @ApiOperation(admin_create_committee_swagger.operation)
   @ApiCreatedResponse(admin_create_committee_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -56,6 +61,10 @@ export class AdminCommitteesController {
   }
 
   @Patch(':id')
+  @ApiRequiredPermissions('committee:update')
+  @ApiPermissionNote(
+    'Changing the committee category also requires committee:category:update.',
+  )
   @ApiOperation(admin_update_committee_swagger.operation)
   @ApiOkResponse(admin_update_committee_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -72,6 +81,7 @@ export class AdminCommitteesController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('committee:delete')
   @ApiOperation(admin_delete_committee_swagger.operation)
   @ApiOkResponse(admin_delete_committee_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

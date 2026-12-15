@@ -38,6 +38,7 @@ import {
   SUCCESS_MESSAGES,
 } from 'src/constants/swagger-messages';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import { ApiRequiredPermissions } from 'src/decorators/api-required-permissions.decorator';
 import {
   admin_create_instructor_swagger,
   admin_update_instructor_swagger,
@@ -55,6 +56,7 @@ export class AdminInstructorsController {
   ) {}
 
   @Post()
+  @ApiRequiredPermissions('instructor:create')
   @ApiOperation(admin_create_instructor_swagger.operation)
   @ApiCreatedResponse(admin_create_instructor_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -66,6 +68,7 @@ export class AdminInstructorsController {
   }
 
   @Patch(':id')
+  @ApiRequiredPermissions('instructor:update')
   @ApiOperation(admin_update_instructor_swagger.operation)
   @ApiOkResponse(admin_update_instructor_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -81,6 +84,7 @@ export class AdminInstructorsController {
   }
 
   @Post(':id/image')
+  @ApiRequiredPermissions('instructor:update', 'media:upload')
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_instructor_image_swagger.body)
@@ -99,6 +103,7 @@ export class AdminInstructorsController {
   }
 
   @Delete(':id/image')
+  @ApiRequiredPermissions('instructor:update', 'media:delete')
   @ApiOperation(admin_delete_instructor_image_swagger.operation)
   @ApiOkResponse(admin_delete_instructor_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -111,6 +116,7 @@ export class AdminInstructorsController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('instructor:delete')
   @ApiOperation(admin_delete_instructor_swagger.operation)
   @ApiOkResponse(admin_delete_instructor_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

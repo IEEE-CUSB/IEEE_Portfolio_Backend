@@ -36,6 +36,7 @@ import {
   admin_delete_role_swagger,
 } from './admin-roles.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import { ApiRequiredPermissions } from 'src/decorators/api-required-permissions.decorator';
 
 @Controller('admin/roles')
 @ApiTags('admin/roles')
@@ -44,6 +45,7 @@ export class AdminRolesController {
   constructor(private readonly adminRolesService: AdminRolesService) {}
 
   @Post()
+  @ApiRequiredPermissions('role:create')
   @ApiOperation(admin_create_role_swagger.operation)
   @ApiCreatedResponse(admin_create_role_swagger.responses.success)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.ROLE_ALREADY_EXISTS)
@@ -57,6 +59,7 @@ export class AdminRolesController {
   }
 
   @Patch(':id')
+  @ApiRequiredPermissions('role:update')
   @ApiOperation(admin_update_role_swagger.operation)
   @ApiOkResponse(admin_update_role_swagger.responses.success)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.ROLE_ALREADY_EXISTS)
@@ -73,6 +76,7 @@ export class AdminRolesController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('role:delete')
   @ApiOperation(admin_delete_role_swagger.operation)
   @ApiOkResponse(admin_delete_role_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

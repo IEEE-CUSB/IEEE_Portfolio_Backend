@@ -42,6 +42,7 @@ import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import { User } from 'src/users/entities/user.entity';
 import { OptionalJwtGuard } from 'src/auth/guards/optional-jwt.guard';
 import { SubmitAnswersDto } from 'src/common/forms/register.dto';
+import { ApiPermissionNote } from 'src/decorators/api-required-permissions.decorator';
 
 @ApiTags('events')
 @Controller('events')
@@ -50,6 +51,9 @@ export class EventsController {
 
   @Get()
   @UseGuards(OptionalJwtGuard)
+  @ApiPermissionNote(
+    'Including unpublished events requires event:read; published-event reads are public.',
+  )
   @ApiBearerAuth()
   @ApiOperation(get_all_events_swagger.operation)
   @ApiOkResponse(get_all_events_swagger.responses.success)
@@ -96,6 +100,9 @@ export class EventsController {
 
   @Get(':id')
   @UseGuards(OptionalJwtGuard)
+  @ApiPermissionNote(
+    'Reading an unpublished event requires event:read; published-event reads are public.',
+  )
   @ApiBearerAuth()
   @ApiOperation(get_event_by_id_swagger.operation)
   @ApiOkResponse(get_event_by_id_swagger.responses.success)

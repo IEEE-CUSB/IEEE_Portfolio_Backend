@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { ResponseInterceptor } from './interceptor/response.interceptor';
 import { join } from 'path';
+import { addAccessRequirementsToSwagger } from './access/swagger-access';
 
 export async function createApp(): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -46,7 +47,8 @@ export async function createApp(): Promise<NestExpressApplication> {
   const config = new DocumentBuilder()
     .setTitle('IEEE Backend API')
     .setDescription(
-      'IEEE Documentation presented by backend team with lots of kisses for you 😘',
+      'IEEE Documentation presented by backend team with lots of kisses for you 😘\n\n' +
+        'Each operation lists its role-permission keys from the current access catalog. Grants apply only while active and within their organizational-unit scope. This is documentation of the access model; existing middleware and guards remain authoritative until the access guard is wired to each route.',
     )
     .setVersion('1.0')
     .addBearerAuth({
@@ -65,6 +67,7 @@ export async function createApp(): Promise<NestExpressApplication> {
   const config_document = config.build();
 
   const document = SwaggerModule.createDocument(app, config_document);
+  addAccessRequirementsToSwagger(document);
   SwaggerModule.setup('api-docs', app, document, {
     customSiteTitle: 'IEEE Backend API Docs',
     customfavIcon:
