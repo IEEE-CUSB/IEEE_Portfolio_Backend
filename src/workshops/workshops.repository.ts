@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In,Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Workshop } from './entities/workshop.entity';
 import { paginate, PaginatedResult } from 'src/common/utils/pagination.util';
 import {
-    WorkshopRegistration,
-    WorkshopRegistrationStatus,
+  WorkshopRegistration,
+  WorkshopRegistrationStatus,
 } from './entities/workshop-registration.entity';
+import { WorkshopQuestion } from './entities/workshop-question.entity';
 
 @Injectable()
 export class WorkshopsRepository {
@@ -15,10 +16,10 @@ export class WorkshopsRepository {
     private readonly workshopRepository: Repository<Workshop>,
     @InjectRepository(WorkshopRegistration)
     private readonly registrationRepository: Repository<WorkshopRegistration>,
-    ) {}
+  ) {}
 
-    async countRegistrationsByStatuses(
-        workshopId: string,
+  async countRegistrationsByStatuses(
+    workshopId: string,
     statuses: WorkshopRegistrationStatus[],
   ): Promise<number> {
     return this.registrationRepository.count({
@@ -29,9 +30,9 @@ export class WorkshopsRepository {
     });
   }
 
-    async findRegistrationByWorkshopAndUser(
-        workshopId: string,
-        userId: string,
+  async findRegistrationByWorkshopAndUser(
+    workshopId: string,
+    userId: string,
     statuses?: WorkshopRegistrationStatus[],
   ): Promise<WorkshopRegistration | null> {
     return this.registrationRepository.findOne({
@@ -43,7 +44,7 @@ export class WorkshopsRepository {
     });
   }
 
-    async findAllPaginated(
+  async findAllPaginated(
     page: number,
     limit: number,
     includeUnpublished: boolean,
@@ -81,7 +82,7 @@ export class WorkshopsRepository {
     return paginate(qb, { page, limit });
   }
 
-    async findById(id: string): Promise<Workshop | null> {
+  async findById(id: string): Promise<Workshop | null> {
     return this.workshopRepository.findOne({ where: { id } });
   }
 
@@ -102,5 +103,14 @@ export class WorkshopsRepository {
     registration: WorkshopRegistration,
   ): Promise<WorkshopRegistration> {
     return this.registrationRepository.save(registration);
+  }
+
+  async findQuestions(workshopId: string): Promise<WorkshopQuestion[]> {
+    const workshop = await this.workshopRepository.findOne({
+      where: { id: workshopId },
+      relations: ['questions'],
+    });
+
+    return (workshop?.questions ?? []).sort((a, b) => a.order - b.order);
   }
 }

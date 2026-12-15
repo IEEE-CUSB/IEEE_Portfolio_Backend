@@ -28,7 +28,8 @@ import type { Request } from 'express';
 import { AdminWorkshopsService } from './admin-workshops.service';
 import { CreateWorkshopDto } from './dto/create-workshop.dto';
 import { UpdateWorkshopDto } from './dto/update-workshop.dto';
-import { UpdateWorkshopRegistrationStatusDto } from 'src/workshops/dto/update-workshop-registration-status.dto';
+// import { UpdateWorkshopRegistrationStatusDto } from 'src/workshops/dto/update-workshop-registration-status.dto';
+import { UpdateRegistrationStatusDto } from 'src/common/registrations/update-registration-status.dto';
 import { BulkRegisterWorkshopUsersDto } from './dto/bulk-register-workshop-users.dto';
 import { User } from 'src/users/entities/user.entity';
 import {
@@ -55,6 +56,7 @@ import {
   admin_update_workshop_registration_status_swagger,
   admin_bulk_register_workshop_swagger,
 } from './admin-workshops.swagger';
+import { WorkshopRegistrationsQueryDto } from './dto/workshop-registrations-query.dto';
 
 @ApiTags('admin/workshops')
 @Controller('admin/workshops')
@@ -177,49 +179,18 @@ export class AdminWorkshopsController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.WORKSHOP_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
-  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
-  @ApiQuery({
-    name: 'search',
-    required: false,
-    type: String,
-    description: 'Search by user name, username, or email',
-  })
-  @ApiQuery({
-    name: 'username',
-    required: false,
-    type: String,
-    description: 'Filter by username',
-  })
-  @ApiQuery({
-    name: 'email',
-    required: false,
-    type: String,
-    description: 'Filter by email',
-  })
-  @ApiQuery({
-    name: 'university',
-    required: false,
-    type: String,
-    description: 'Filter by university',
-  })
   getWorkshopRegistrations(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('page') page: string = '1',
-    @Query('limit') limit: string = '10',
-    @Query('search') search?: string,
-    @Query('username') username?: string,
-    @Query('email') email?: string,
-    @Query('university') university?: string,
+    @Query() q: WorkshopRegistrationsQueryDto,
   ) {
     return this.adminWorkshopsService.getWorkshopRegistrations(
       id,
-      parseInt(page),
-      parseInt(limit),
-      search,
-      username,
-      email,
-      university,
+      q.page,
+      q.limit,
+      q.search,
+      q.username,
+      q.email,
+      q.university,
     );
   }
 
@@ -237,12 +208,13 @@ export class AdminWorkshopsController {
   updateRegistrationStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('registrationId', ParseUUIDPipe) registrationId: string,
-    @Body() updateStatusDto: UpdateWorkshopRegistrationStatusDto,
+    @Body() updateStatusDto: UpdateRegistrationStatusDto,
   ) {
     return this.adminWorkshopsService.updateRegistrationStatus(
       id,
       registrationId,
       updateStatusDto.status,
+      updateStatusDto.message,
     );
   }
 

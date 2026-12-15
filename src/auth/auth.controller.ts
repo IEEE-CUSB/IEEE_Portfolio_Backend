@@ -65,6 +65,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { EmailOtpDTO } from './dto/email-otp.dto';
 import { plainToInstance } from 'class-transformer';
 import { UserResponseDto } from 'src/users/dto/user-response.dto';
+import { getFrontendUrl } from 'src/common/utils/origins.util';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -88,7 +89,7 @@ export class AuthController {
   ) {
     this.httpOnlyRefreshToken(response, refresh_token);
 
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const frontendUrl = getFrontendUrl();
     const redirectUrl = `${frontendUrl}/auth/callback?needs_profile_completion=${needsProfileCompletion}`;
 
     response.redirect(redirectUrl);

@@ -27,7 +27,8 @@ import type { Request } from 'express';
 import { AdminEventsService } from './admin-events.service';
 import { CreateEventDto } from 'src/admin/events/dto/create-event.dto';
 import { UpdateEventDto } from 'src/admin/events/dto/update-event.dto';
-import { UpdateRegistrationStatusDto } from 'src/events/dto/update-registration-status.dto';
+// import { UpdateRegistrationStatusDto } from 'src/events/dto/update-registration-status.dto';
+import { UpdateRegistrationStatusDto } from 'src/common/registrations/update-registration-status.dto';
 import { BulkRegisterUsersDto } from 'src/admin/events/dto/bulk-register-users.dto';
 import { User } from 'src/users/entities/user.entity';
 import {
@@ -54,6 +55,7 @@ import {
   admin_bulk_register_swagger,
 } from './admin-events.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 
 @ApiTags('admin/events')
 @Controller('admin/events')
@@ -178,14 +180,9 @@ export class AdminEventsController {
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   getEventRegistrations(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('page') page: string = '1',
-    @Query('limit') limit: string = '10',
+    @Query() q: PaginationQueryDto,
   ) {
-    return this.adminEventsService.getEventRegistrations(
-      id,
-      parseInt(page),
-      parseInt(limit),
-    );
+    return this.adminEventsService.getEventRegistrations(id, q.page, q.limit);
   }
 
   @Patch(':id/registrations/:registrationId/status')
@@ -206,6 +203,7 @@ export class AdminEventsController {
       id,
       registrationId,
       updateStatusDto.status,
+      updateStatusDto.message,
     );
   }
 

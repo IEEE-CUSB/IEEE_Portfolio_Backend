@@ -1,21 +1,22 @@
 import { AccessCache, AccessRepository } from '../access.ports';
-import { AssignmentRecord, UnitNode, UnitType } from '../access.types';
+import { AssignmentRecord, UnitNode } from '../access.types';
+import { OrgUnitType } from '../../org-units/entities/org-unit.entity';
 
 const unit = (
   id: string,
-  type: UnitType,
+  type: OrgUnitType,
   parentId: string | null,
 ): UnitNode => ({ id, type, parentId });
 
 export const fixtureUnits = (): UnitNode[] => [
-  unit('branch', 'BRANCH', null),
-  unit('ras', 'SOCIETY', 'branch'),
-  unit('pes', 'SOCIETY', 'branch'),
-  unit('branch-it', 'COMMITTEE', 'branch'),
-  unit('ras-it', 'COMMITTEE', 'ras'),
-  unit('ras-branding', 'COMMITTEE', 'ras'),
-  unit('pes-it', 'COMMITTEE', 'pes'),
-  unit('pes-media', 'COMMITTEE', 'pes'),
+  unit('branch', OrgUnitType.BRANCH, null),
+  unit('ras', OrgUnitType.SOCIETY, 'branch'),
+  unit('pes', OrgUnitType.SOCIETY, 'branch'),
+  unit('branch-it', OrgUnitType.COMMITTEE, 'branch'),
+  unit('ras-it', OrgUnitType.COMMITTEE, 'ras'),
+  unit('ras-branding', OrgUnitType.COMMITTEE, 'ras'),
+  unit('pes-it', OrgUnitType.COMMITTEE, 'pes'),
+  unit('pes-media', OrgUnitType.COMMITTEE, 'pes'),
 ];
 
 type StoredAssignment = AssignmentRecord & { userId: string; roleId: string };
@@ -25,7 +26,11 @@ export class FakeRepository implements AccessRepository {
   assignments: StoredAssignment[] = [];
   loads = 0;
 
-  grant(userId: string, orgUnitId: string, extra: Partial<StoredAssignment> = {}) {
+  grant(
+    userId: string,
+    orgUnitId: string,
+    extra: Partial<StoredAssignment> = {},
+  ) {
     const row: StoredAssignment = {
       id: `a${this.assignments.length + 1}`,
       userId,
@@ -49,7 +54,9 @@ export class FakeRepository implements AccessRepository {
     return structuredClone(this.units);
   }
   async findUserIdsByRole(roleId: string) {
-    return this.assignments.filter((a) => a.roleId === roleId).map((a) => a.userId);
+    return this.assignments
+      .filter((a) => a.roleId === roleId)
+      .map((a) => a.userId);
   }
   async findUserIdsInheritingFrom(unitIds: string[]) {
     return this.assignments

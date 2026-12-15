@@ -6,10 +6,19 @@ import { EventRegistration } from 'src/events/entities/event-registration.entity
 import { User } from 'src/users/entities/user.entity';
 import { AdminEventsController } from './admin-events.controller';
 import { AdminEventsService } from './admin-events.service';
+import { EventQuestion } from 'src/events/entities/event-question.entity';
+import { MailModule } from 'src/mail/mail.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Event, EventImage, EventRegistration, User]),
+    MailModule,
+    TypeOrmModule.forFeature([
+      Event,
+      EventImage,
+      EventRegistration,
+      User,
+      EventQuestion,
+    ]),
   ],
   controllers: [AdminEventsController],
   providers: [AdminEventsService],

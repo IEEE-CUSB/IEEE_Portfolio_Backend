@@ -141,7 +141,7 @@ export class StorageService {
 
       await this.s3Client.send(command);
 
-      const fileUrl = `${this.config.endpoint}/${this.config.bucketName}/${fileKey}`;
+      const fileUrl = this.getFileUrl(fileKey);
 
       this.logger.log(`File uploaded successfully: ${fileKey}`);
 
@@ -169,6 +169,11 @@ export class StorageService {
    * @param fileKey - The file key/path in R2
    * @returns File buffer and metadata
    */
+  /** The file's address in the bucket, the same one uploadFile returns. */
+  getFileUrl(fileKey: string): string {
+    return `${this.config.endpoint}/${this.config.bucketName}/${fileKey}`;
+  }
+
   async getFile(fileKey: string): Promise<GetFileResponse> {
     if (!fileKey) {
       throw new BadRequestException('File key is required');

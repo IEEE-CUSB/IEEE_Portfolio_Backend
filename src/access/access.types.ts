@@ -1,9 +1,11 @@
-export type UnitType = 'BRANCH' | 'SOCIETY' | 'COMMITTEE';
+import { OrgUnitType } from 'src/org-units/entities/org-unit.entity';
+
+// export type UnitType = 'BRANCH' | 'SOCIETY' | 'COMMITTEE';
 
 /** One org_units row. */
 export interface UnitNode {
   id: string;
-  type: UnitType;
+  type: OrgUnitType;
   parentId: string | null;
 }
 

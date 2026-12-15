@@ -321,6 +321,13 @@ export const workshop_registration_example = {
   user_id: '3f0f3f98-7c7b-49b3-b17b-0d7b0d27f9e1',
   workshop_id: '550e8400-e29b-41d4-a716-446655440000',
   status: 'pending',
+  answers: {
+    '<question-uuid>': {
+      question: 'Why do you want to join?',
+      type: 'TEXT',
+      answer: 'To learn',
+    },
+  },
   created_at: '2026-06-24T12:00:00Z',
   updated_at: '2026-06-24T12:00:00Z',
   user: {

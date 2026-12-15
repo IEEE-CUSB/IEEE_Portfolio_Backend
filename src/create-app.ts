@@ -6,6 +6,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { ResponseInterceptor } from './interceptor/response.interceptor';
 import { join } from 'path';
+import type { NextFunction, Request, Response } from 'express';
+import { parseOrigins } from './common/utils/origins.util';
 
 export async function createApp(): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -22,15 +24,26 @@ export async function createApp(): Promise<NestExpressApplication> {
     }),
   );
   app.use(cookieParser());
+
+  // API answers depend on the user and the calling site, so browsers must not
+  // keep or reuse them (a reused answer from one site breaks CORS on another).
+  app.set('etag', false);
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   app.enableCors({
     origin: [
       'http://localhost:5173',
       'http://localhost:3001',
-      process.env.FRONTEND_URL || 'http://localhost:8000',
-      // Portals: set their URLs in .env (trailing slash is ignored)
-      ...[process.env.ADMIN_PORTAL_URL, process.env.HR_PORTAL_URL]
-        .map((origin) => origin?.trim().replace(/\/+$/, ''))
-        .filter((origin): origin is string => Boolean(origin)),
+      // Each of these may list several URLs, separated by commas
+      // (spaces and trailing slashes are ignored)
+      ...(process.env.FRONTEND_URL
+        ? parseOrigins(process.env.FRONTEND_URL)
+        : ['http://localhost:8000']),
+      ...parseOrigins(process.env.ADMIN_PORTAL_URL),
+      ...parseOrigins(process.env.HR_PORTAL_URL),
     ],
     credentials: true,
     exposedHeaders: ['Content-Disposition'],

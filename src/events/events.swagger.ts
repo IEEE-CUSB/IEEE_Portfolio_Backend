@@ -2,7 +2,14 @@ const registration_example = {
   id: 'b6a7b810-9dad-4c92-91a1-98e32ccaa999',
   user_id: '3f0f3f98-7c7b-49b3-b17b-0d7b0d27f9e1',
   event_id: '550e8400-e29b-41d4-a716-446655440000',
-  status: 'registered',
+  status: 'accepted',
+  answers: {
+    '<question-uuid>': {
+      question: 'Why do you want to join?',
+      type: 'TEXT',
+      answer: 'To learn',
+    },
+  },
   created_at: '2026-02-04T10:05:00Z',
   updated_at: '2026-02-04T10:05:00Z',
 };
@@ -76,7 +83,7 @@ export const register_event_swagger = {
   operation: {
     summary: 'Register for an event',
     description:
-      'Users can register for an event. Registration is only allowed if spots are available.',
+      'Users can register for an event if spots are available. Status is PENDING when the event requires approval, otherwise ACCEPTED. Answers to the event questions are validated and stored with the registration. Fails with 400 if the event is full or registration is closed.',
   },
   responses: {
     success: {

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Param,
@@ -15,6 +16,7 @@ import {
   ApiOperation,
   ApiQuery,
   ApiTags,
+  ApiCreatedResponse,
 } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
@@ -39,6 +41,7 @@ import {
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import { User } from 'src/users/entities/user.entity';
 import { OptionalJwtGuard } from 'src/auth/guards/optional-jwt.guard';
+import { SubmitAnswersDto } from 'src/common/forms/register.dto';
 
 @ApiTags('events')
 @Controller('events')
@@ -105,11 +108,20 @@ export class EventsController {
     return this.eventsService.findOne(id, req.user);
   }
 
+  @Get(':id/questions')
+  @ApiOperation({ summary: 'Get registration questions for an event' })
+  @ApiOkResponse({ description: 'Questions retrieved successfully' })
+  @ApiNotFoundErrorResponse(ERROR_MESSAGES.EVENT_NOT_FOUND)
+  getQuestions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.eventsService.getQuestions(id);
+  }
+
   @UseGuards(AuthGuard('jwt'))
   @Post(':id/register')
   @ApiBearerAuth()
   @ApiOperation(register_event_swagger.operation)
-  @ApiOkResponse(register_event_swagger.responses.success)
+  // @ApiOkResponse(register_event_swagger.responses.success)
+  @ApiCreatedResponse(register_event_swagger.responses.success) // was ApiOkResponse
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.EVENT_REGISTRATION_CLOSED)
   @ApiConflictErrorResponse(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED)
@@ -119,8 +131,9 @@ export class EventsController {
   register(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request & { user: User },
+    @Body() dto: SubmitAnswersDto,
   ) {
-    return this.eventsService.register(id, req.user);
+    return this.eventsService.register(id, req.user, dto?.answers);
   }
 
   @UseGuards(AuthGuard('jwt'))

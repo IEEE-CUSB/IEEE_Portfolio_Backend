@@ -25,6 +25,10 @@ import { RecruitmentService } from '../../recruitment/recruitment.service';
 import { VacancyQuestion } from 'src/recruitment/entities/vacancy-question.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Vacancy } from 'src/recruitment/entities/vacancy.entity';
+import { syncQuestions } from 'src/common/forms/sync-questions';
+import { attachFileUrls } from 'src/common/forms/attach-file-urls';
+import { getFrontendUrl } from 'src/common/utils/origins.util';
 
 const VACANCIES_MEDIA_FOLDER = resolveMediaFolder(
   'VACANCIES_IMAGES_FILE_NAME',
@@ -50,6 +54,11 @@ function formatAnswer(value: unknown): string {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'object') {
     const obj = value as Record<string, unknown>;
+    // Answer snapshot: { question, type, answer }
+    if ('answer' in obj) {
+      if (typeof obj.url === 'string') return obj.url; // FILE answers
+      return formatAnswer(obj.answer);
+    }
     // FILE answers: { url, public_id }
     if (typeof obj.url === 'string') return obj.url;
     return JSON.stringify(obj);
@@ -77,8 +86,24 @@ export class AdminRecruitmentService {
   }
 
   async createVacancy(dto: CreateVacancyDto) {
-    const vacancy = this.vacanciesRepository.create(dto);
-    return this.vacanciesRepository.save(vacancy);
+    const { questions, ...vacancyFields } = dto;
+
+    // Same flow as events and workshops: save the vacancy and its questions
+    // together, with the shared question checks.
+    const id = await this.questionRepo.manager.transaction(async (m) => {
+      const saved = await m.save(m.create(Vacancy, vacancyFields));
+      if (questions?.length) {
+        await syncQuestions(
+          m.getRepository(VacancyQuestion),
+          'vacancy_id',
+          saved.id,
+          questions,
+        );
+      }
+      return saved.id;
+    });
+
+    return this.vacanciesRepository.findById(id);
   }
 
   async updateVacancy(id: string, dto: UpdateVacancyDto) {
@@ -92,24 +117,18 @@ export class AdminRecruitmentService {
       throw new NotFoundException(ERROR_MESSAGES.VACANCY_NOT_FOUND);
     }
 
-    await this.vacanciesRepository.save(vacancy);
-
-    // undefined = "client didn't touch questions"; [] = "remove them all"
-    if (questions !== undefined && questions !== null) {
-      const existing = await this.questionRepo.find({
-        where: { vacancy_id: id },
-      });
-      const keepIds = new Set(questions.filter((q) => q.id).map((q) => q.id));
-
-      const toDelete = existing.filter((q) => !keepIds.has(q.id));
-      if (toDelete.length) await this.questionRepo.remove(toDelete);
-
-      await this.questionRepo.save(
-        questions.map((q) =>
-          this.questionRepo.create({ ...q, vacancy_id: id }),
-        ),
-      );
-    }
+    await this.questionRepo.manager.transaction(async (m) => {
+      await m.save(vacancy);
+      // undefined = "client didn't touch questions"; [] = "remove them all"
+      if (questions !== undefined && questions !== null) {
+        await syncQuestions(
+          m.getRepository(VacancyQuestion),
+          'vacancy_id',
+          id,
+          questions,
+        );
+      }
+    });
 
     return this.vacanciesRepository.findById(id);
   }
@@ -133,7 +152,7 @@ export class AdminRecruitmentService {
     for (const app of items) {
       if (app.user?.cv_file_key) {
         (app as ApplicationWithCvUrl).cv_url =
-          `${process.env.FRONTEND_URL || 'http://localhost:3000'}/${app.id}/cv`;
+          `${getFrontendUrl()}/${app.id}/cv`;
       }
     }
 
@@ -256,11 +275,18 @@ export class AdminRecruitmentService {
 
     // One row per applicant (list is newest-first, so we keep the latest)
     const seenUsers = new Set<string>();
-    const applications = all.filter((app) => {
-      if (seenUsers.has(app.user_id)) return false;
-      seenUsers.add(app.user_id);
-      return true;
-    });
+    const applications = all
+      .filter((app) => {
+        if (seenUsers.has(app.user_id)) return false;
+        seenUsers.add(app.user_id);
+        return true;
+      })
+      .map((app) => ({
+        ...app,
+        extra_data: attachFileUrls(app.extra_data, (key) =>
+          this.storageService.getFileUrl(key),
+        ),
+      }));
 
     const questions: VacancyQuestion[] = [...(vacancy.questions ?? [])].sort(
       (a, b) => a.order - b.order,
@@ -333,7 +359,7 @@ export class AdminRecruitmentService {
         cv: u?.cv_file_key
           ? {
               text: 'View CV',
-              hyperlink: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/${app.id}/cv`,
+              hyperlink: `${getFrontendUrl()}/${app.id}/cv`,
             }
           : '',
       };

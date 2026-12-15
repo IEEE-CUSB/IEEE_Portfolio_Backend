@@ -27,7 +27,19 @@ const registration_example = {
   id: 'b6a7b810-9dad-4c92-91a1-98e32ccaa999',
   user_id: '3f0f3f98-7c7b-49b3-b17b-0d7b0d27f9e1',
   event_id: '550e8400-e29b-41d4-a716-446655440000',
-  status: 'registered',
+  status: 'accepted',
+  answers: {
+    '<question-uuid>': {
+      question: 'Why do you want to join?',
+      type: 'TEXT',
+      answer: 'To learn',
+    },
+  },
+  user: {
+    id: '3f0f3f98-7c7b-49b3-b17b-0d7b0d27f9e1',
+    name: 'Visitor Name',
+    email: 'visitor@ieee.org',
+  },
   created_at: '2026-02-04T10:05:00Z',
   updated_at: '2026-02-04T10:05:00Z',
 };
@@ -248,7 +260,7 @@ export const admin_bulk_register_swagger = {
   operation: {
     summary: 'Bulk register users to event',
     description:
-      'Admins can register multiple users to an event. Event capacity will be automatically increased if needed.',
+      'Admins can register multiple users to an event. Registered users get status ACCEPTED automatically. This bulk flow does not re-check event capacity, so it may accept users even when the event is already full.',
   },
   responses: {
     success: {
