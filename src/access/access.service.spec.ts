@@ -1,4 +1,3 @@
-import { afterEach, beforeEach, describe } from 'node:test';
 import { AccessInvalidationService } from './access-invalidation.service';
 import { AccessService } from './access.service';
 import { FakeCache, FakeRepository } from './test/fakes';
@@ -214,5 +213,107 @@ describe('cache', () => {
   it('a failed invalidation is reported to the caller', async () => {
     jest.spyOn(cache, 'set').mockRejectedValue(new Error('down'));
     await expect(hooks.onAssignmentChanged('u')).rejects.toThrow('down');
+  });
+});
+
+describe('permissionsByUnit (GET /auth/me/access)', () => {
+  const byUnit = async (user: string) =>
+    Object.fromEntries(
+      (await access.permissionsByUnit(user)).map((u) => [
+        u.unitId,
+        u.permissions,
+      ]),
+    );
+
+  it('returns [] for a user with no assignments', async () => {
+    expect(await access.permissionsByUnit('nobody')).toEqual([]);
+  });
+
+  it('expands inherit_down to the society and its committees only', async () => {
+    repo.grant('u', 'ras', { inheritDown: true, permissions: ['event:read'] });
+    expect(await byUnit('u')).toEqual({
+      ras: ['event:read'],
+      'ras-it': ['event:read'],
+      'ras-branding': ['event:read'],
+    });
+  });
+
+  it('a branch assignment with inherit_down does not reach societies', async () => {
+    repo.grant('u', 'branch', { inheritDown: true });
+    expect(Object.keys(await byUnit('u')).sort()).toEqual([
+      'branch',
+      'branch-it',
+    ]);
+  });
+
+  it('merges several roles on the same unit, sorted and without duplicates', async () => {
+    repo.grant('u', 'ras', { permissions: ['event:update', 'event:read'] });
+    repo.grant('u', 'ras', { permissions: ['event:read', 'award:read'] });
+    expect(await byUnit('u')).toEqual({
+      ras: ['award:read', 'event:read', 'event:update'],
+    });
+  });
+
+  it('keeps grants on different units apart', async () => {
+    repo.grant('u', 'ras', { permissions: ['workshop:update'] });
+    repo.grant('u', 'pes', { permissions: ['workshop:read'] });
+    expect(await byUnit('u')).toEqual({
+      ras: ['workshop:update'],
+      pes: ['workshop:read'],
+    });
+  });
+
+  it('leaves out expired and not-yet-started assignments', async () => {
+    repo.grant('u', 'ras', { endsAt: new Date('2026-11-01T00:00:00Z') });
+    repo.grant('u', 'pes', { startsAt: new Date('2027-01-01T00:00:00Z') });
+    repo.grant('u', 'pes-it');
+    expect(Object.keys(await byUnit('u'))).toEqual(['pes-it']);
+  });
+
+  it('leaves out units where the role has no permissions', async () => {
+    repo.grant('u', 'ras', { permissions: [] });
+    expect(await access.permissionsByUnit('u')).toEqual([]);
+  });
+
+  it('returns unit details, ordered branch, society, committee', async () => {
+    repo.units.find((u) => u.id === 'ras')!.name = 'RAS';
+    repo.grant('u', 'ras-it');
+    repo.grant('u', 'ras');
+    repo.grant('u', 'branch');
+    const result = await access.permissionsByUnit('u');
+    expect(result.map((u) => u.unitId)).toEqual(['branch', 'ras', 'ras-it']);
+    expect(result[1]).toEqual({
+      unitId: 'ras',
+      name: 'RAS',
+      type: OrgUnitType.SOCIETY,
+      parentId: 'branch',
+      permissions: [P],
+    });
+    expect(result[2].name).toBeNull();
+  });
+
+  it('matches can() for every unit and permission', async () => {
+    repo.grant('u', 'ras', { inheritDown: true, permissions: ['event:read'] });
+    repo.grant('u', 'pes-it', { permissions: [P, 'event:read'] });
+    repo.grant('u', 'branch', {
+      permissions: ['award:read'],
+      endsAt: new Date('2026-01-02T00:00:00Z'),
+    });
+    const map = await byUnit('u');
+    for (const unit of repo.units) {
+      for (const permission of [P, 'event:read', 'award:read']) {
+        expect((map[unit.id] ?? []).includes(permission)).toBe(
+          await access.can('u', permission, unit.id),
+        );
+      }
+    }
+  });
+
+  it('reflects a revoke on the next call', async () => {
+    repo.grant('u', 'ras');
+    expect(await access.permissionsByUnit('u')).toHaveLength(1);
+    repo.assignments = [];
+    await hooks.onAssignmentChanged('u');
+    expect(await access.permissionsByUnit('u')).toEqual([]);
   });
 });

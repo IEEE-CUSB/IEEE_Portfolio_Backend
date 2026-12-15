@@ -7,6 +7,8 @@ export interface UnitNode {
   id: string;
   type: OrgUnitType;
   parentId: string | null;
+  /** Display only (GET /auth/me/access). Never used in access decisions. */
+  name?: string;
 }
 
 /** One role_assignments row plus the permission keys of its role. */
@@ -16,6 +18,15 @@ export interface AssignmentRecord {
   inheritDown: boolean;
   startsAt: Date;
   endsAt: Date | null;
+  permissions: string[];
+}
+
+/** One entry of GET /auth/me/access: every permission the user holds on one unit right now. */
+export interface UnitAccess {
+  unitId: string;
+  name: string | null;
+  type: OrgUnitType;
+  parentId: string | null;
   permissions: string[];
 }
 

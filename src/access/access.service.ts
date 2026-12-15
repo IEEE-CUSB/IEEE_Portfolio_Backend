@@ -8,13 +8,20 @@ import {
 } from './access-cache.keys';
 import { ACCESS_CACHE, ACCESS_REPOSITORY } from './access.ports';
 import type { AccessCache, AccessRepository } from './access.ports';
-import { ResolvedGrant } from './access.types';
+import { ResolvedGrant, UnitAccess } from './access.types';
+import { OrgUnitType } from 'src/org-units/entities/org-unit.entity';
 import {
   indexUnits,
   isActive,
   resolveGrants,
   selfAndAncestorIds,
 } from './coverage';
+
+const UNIT_TYPE_ORDER: Record<OrgUnitType, number> = {
+  [OrgUnitType.BRANCH]: 0,
+  [OrgUnitType.SOCIETY]: 1,
+  [OrgUnitType.COMMITTEE]: 2,
+};
 
 @Injectable()
 export class AccessService {
@@ -38,7 +45,7 @@ export class AccessService {
   /**
    * Every unit where can() is true. List queries filter on this.
    * An empty array means "return no rows", never "skip the filter".
-   * This returns every grant that has this particular permission, and what units did that grant cover
+   * This takes every active grant that has this particular permission, and returns the units those grants cover (no duplicates)
    */
   // takes permission and user, returns all units available for that permission
   async accessibleUnitIds(
@@ -58,6 +65,58 @@ export class AccessService {
     permission: string,
   ): Promise<boolean> {
     return (await this.activeGrants(userId, permission)).length > 0;
+  }
+
+  /**
+   * Spec 9.3, GET /auth/me/access: every unit the user can act on and the
+   * permissions held there. For showing or hiding UI only; the backend still
+   * re-checks every request with can().
+   * Built from the same cached grants and rules as can(), so for any unit U and
+   * permission P in the result, can(userId, P, U) is true, and nothing else is.
+   */
+  async permissionsByUnit(userId: string): Promise<UnitAccess[]> {
+    const now = Date.now();
+    // all grants for the user, and filter out the inactive, active means it has started and is not expired yet
+    const grants = (await this.grantsFor(userId)).filter((g) =>
+      isActive(g, now),
+    );
+    if (grants.length === 0) return [];
+
+    // Union of all active grants per unit (spec 4.2).
+    // iterate on grants, for each unit the grant covers add the grant's permissions to that unit (Set removes duplicates)
+    const byUnit = new Map<string, Set<string>>();
+    for (const grant of grants) {
+      for (const unitId of grant.unitIds) {
+        let permissions = byUnit.get(unitId);
+        if (!permissions) {
+          permissions = new Set();
+          byUnit.set(unitId, permissions);
+        }
+        for (const p of grant.permissions) permissions.add(p);
+      }
+    }
+    // get all units (for name, type, parent), iterate on the user's units and add each one to the unitaccess list
+    const units = indexUnits(await this.repo.loadUnits());
+    const result: UnitAccess[] = [];
+    for (const [unitId, permissions] of byUnit) {
+      const unit = units.get(unitId);
+      // Skip roles with no permissions, and units deleted since the cache was filled.
+      if (!unit || permissions.size === 0) continue;
+      result.push({
+        unitId,
+        name: unit.name ?? null,
+        type: unit.type,
+        parentId: unit.parentId,
+        permissions: [...permissions].sort(),
+      });
+    }
+    // Branch, then societies, then committees; by name inside each level.
+    return result.sort(
+      (a, b) =>
+        UNIT_TYPE_ORDER[a.type] - UNIT_TYPE_ORDER[b.type] ||
+        (a.name ?? '').localeCompare(b.name ?? '') ||
+        a.unitId.localeCompare(b.unitId),
+    );
   }
 
   // returns all active grants that include a particular permission

@@ -36,6 +36,7 @@ import {
 } from 'src/constants/swagger-messages';
 import {
   get_current_user_swagger,
+  get_my_access_swagger,
   login_swagger,
   logout_swagger,
   register_swagger,
@@ -65,11 +66,15 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { EmailOtpDTO } from './dto/email-otp.dto';
 import { plainToInstance } from 'class-transformer';
 import { UserResponseDto } from 'src/users/dto/user-response.dto';
+import { AccessService } from 'src/access/access.service';
 
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth_service: AuthService) {}
+  constructor(
+    private readonly auth_service: AuthService,
+    private readonly access_service: AccessService,
+  ) {}
 
   private httpOnlyRefreshToken(response: Response, refresh: string) {
     response.cookie('refresh_token', refresh, {
@@ -106,6 +111,20 @@ export class AuthController {
     return plainToInstance(UserResponseDto, req.user, {
       excludeExtraneousValues: true,
     });
+  }
+
+  // Any logged-in user may read their own access, so no @RequirePermission here.
+  // For UI only: every protected route still re-checks with can().
+  @Get('me/access')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation(get_my_access_swagger.operation)
+  @ApiOkResponse(get_my_access_swagger.responses.success)
+  @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
+  @ResponseMessage(SUCCESS_MESSAGES.AUTH_ME_ACCESS)
+  async getMyAccess(@Req() req: Request & { user: User }) {
+    return { units: await this.access_service.permissionsByUnit(req.user.id) };
   }
 
   @ApiOperation(login_swagger.operation)
