@@ -44,6 +44,7 @@ import {
   cancel_workshop_registration_swagger,
 } from './workshops.swagger';
 import { SubmitAnswersDto } from 'src/common/forms/register.dto';
+import { ApiPermissionNote } from 'src/decorators/api-required-permissions.decorator';
 
 @ApiTags('workshops')
 @Controller('workshops')
@@ -52,6 +53,9 @@ export class WorkshopsController {
 
   @Get()
   @UseGuards(OptionalJwtGuard)
+  @ApiPermissionNote(
+    'Including unpublished workshops requires workshop:read; published-workshop reads are public.',
+  )
   @ApiOperation(get_all_workshops_swagger.operation)
   @ApiOkResponse(get_all_workshops_swagger.responses.success)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
@@ -97,6 +101,9 @@ export class WorkshopsController {
 
   @Get(':id')
   @UseGuards(OptionalJwtGuard)
+  @ApiPermissionNote(
+    'Reading an unpublished workshop requires workshop:read; published-workshop reads are public.',
+  )
   @ApiOperation(get_workshop_by_id_swagger.operation)
   @ApiOkResponse(get_workshop_by_id_swagger.responses.success)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.WORKSHOP_NOT_FOUND)

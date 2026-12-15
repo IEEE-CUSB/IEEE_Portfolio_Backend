@@ -22,6 +22,7 @@ import {
 } from 'src/decorators/swagger-error-responses.decorator';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { get_all_roles_swagger, get_role_by_id_swagger } from './roles.swagger';
+import { ApiRequiredPermissions } from 'src/decorators/api-required-permissions.decorator';
 
 @Controller('roles')
 @ApiTags('roles')
@@ -30,6 +31,7 @@ export class RolesController {
 
   @UseGuards(AuthGuard('jwt'))
   @Get()
+  @ApiRequiredPermissions('role:read')
   @ApiBearerAuth()
   @ApiOperation(get_all_roles_swagger.operation)
   @ApiOkResponse(get_all_roles_swagger.responses.success)
@@ -45,6 +47,7 @@ export class RolesController {
 
   @UseGuards(AuthGuard('jwt'))
   @Get(':id')
+  @ApiRequiredPermissions('role:read')
   @ApiBearerAuth()
   @ApiOperation(get_role_by_id_swagger.operation)
   @ApiOkResponse(get_role_by_id_swagger.responses.success)

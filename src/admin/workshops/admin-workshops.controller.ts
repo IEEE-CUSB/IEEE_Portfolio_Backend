@@ -45,6 +45,10 @@ import {
 } from 'src/constants/swagger-messages';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import {
+  ApiPermissionNote,
+  ApiRequiredPermissions,
+} from 'src/decorators/api-required-permissions.decorator';
+import {
   admin_create_workshop_swagger,
   admin_update_workshop_swagger,
   admin_delete_workshop_swagger,
@@ -65,6 +69,10 @@ export class AdminWorkshopsController {
   constructor(private readonly adminWorkshopsService: AdminWorkshopsService) {}
 
   @Post()
+  @ApiRequiredPermissions('workshop:create')
+  @ApiPermissionNote(
+    'Workshops default to published; publishing a workshop requires workshop:publish. Creating it as unpublished requires only workshop:create.',
+  )
   @ApiOperation(admin_create_workshop_swagger.operation)
   @ApiCreatedResponse(admin_create_workshop_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -80,6 +88,7 @@ export class AdminWorkshopsController {
   }
 
   @Patch(':id')
+  @ApiRequiredPermissions('workshop:update')
   @ApiOperation(admin_update_workshop_swagger.operation)
   @ApiOkResponse(admin_update_workshop_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -96,6 +105,7 @@ export class AdminWorkshopsController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('workshop:delete')
   @ApiOperation(admin_delete_workshop_swagger.operation)
   @ApiOkResponse(admin_delete_workshop_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -108,6 +118,7 @@ export class AdminWorkshopsController {
   }
 
   @Post(':id/image')
+  @ApiRequiredPermissions('workshop:update', 'media:upload')
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_primary_workshop_image_swagger.body)
@@ -128,6 +139,7 @@ export class AdminWorkshopsController {
   }
 
   @Delete(':id/image')
+  @ApiRequiredPermissions('workshop:update', 'media:delete')
   @ApiOperation(admin_delete_primary_workshop_image_swagger.operation)
   @ApiOkResponse(admin_delete_primary_workshop_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -140,6 +152,7 @@ export class AdminWorkshopsController {
   }
 
   @Post(':id/images')
+  @ApiRequiredPermissions('workshop:update', 'media:upload')
   @UseInterceptors(FilesInterceptor('images', 10))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_workshop_images_swagger.body)
@@ -158,6 +171,7 @@ export class AdminWorkshopsController {
   }
 
   @Delete(':id/images/:imageId')
+  @ApiRequiredPermissions('workshop:update', 'media:delete')
   @ApiOperation(admin_delete_workshop_image_swagger.operation)
   @ApiOkResponse(admin_delete_workshop_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -173,6 +187,7 @@ export class AdminWorkshopsController {
   }
 
   @Get(':id/registrations')
+  @ApiRequiredPermissions('workshop:registrations:read')
   @ApiOperation(admin_get_workshop_registrations_swagger.operation)
   @ApiOkResponse(admin_get_workshop_registrations_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -195,6 +210,7 @@ export class AdminWorkshopsController {
   }
 
   @Patch(':id/registrations/:registrationId/status')
+  @ApiRequiredPermissions('workshop:registrations:update')
   @ApiOperation(admin_update_workshop_registration_status_swagger.operation)
   @ApiOkResponse(
     admin_update_workshop_registration_status_swagger.responses.success,
@@ -219,6 +235,7 @@ export class AdminWorkshopsController {
   }
 
   @Post(':id/bulk-register')
+  @ApiRequiredPermissions('workshop:registrations:bulk')
   @ApiOperation(admin_bulk_register_workshop_swagger.operation)
   @ApiCreatedResponse(admin_bulk_register_workshop_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

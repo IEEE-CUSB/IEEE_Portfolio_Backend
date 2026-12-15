@@ -35,6 +35,10 @@ import {
   admin_delete_category_swagger,
 } from './admin-categories.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import {
+  ApiPermissionNote,
+  ApiRequiredPermissions,
+} from 'src/decorators/api-required-permissions.decorator';
 
 @ApiTags('admin/categories')
 @Controller('admin/categories')
@@ -45,6 +49,7 @@ export class AdminCategoriesController {
   ) {}
 
   @Post()
+  @ApiRequiredPermissions('category:create')
   @ApiOperation(admin_create_category_swagger.operation)
   @ApiCreatedResponse(admin_create_category_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -57,6 +62,7 @@ export class AdminCategoriesController {
   }
 
   @Patch(':id')
+  @ApiRequiredPermissions('category:update')
   @ApiOperation(admin_update_category_swagger.operation)
   @ApiOkResponse(admin_update_category_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -73,6 +79,9 @@ export class AdminCategoriesController {
   }
 
   @Get(':id/usage')
+  @ApiPermissionNote(
+    'The current catalog has no category:read or category:usage permission.',
+  )
   @ApiOperation({ summary: 'Get usage count of a category' })
   @ApiOkResponse({ description: 'Usage count retrieved successfully' })
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -85,6 +94,7 @@ export class AdminCategoriesController {
   }
 
   @Delete(':id')
+  @ApiRequiredPermissions('category:delete')
   @ApiOperation(admin_delete_category_swagger.operation)
   @ApiOkResponse(admin_delete_category_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
