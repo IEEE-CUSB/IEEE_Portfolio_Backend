@@ -2,16 +2,16 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OrgUnit, OrgUnitType } from './entities/org-unit.entity';
-import type { Instructor } from '../workshops/entities/instructor.entity';
+// import type { Instructor } from '../workshops/entities/instructor.entity';
 
-type OwnedResource = 'event' | 'workshop' | 'vacancy' | 'award' | 'instructor';
+type OwnedResource = 'event' | 'workshop' | 'vacancy' | 'award';
 
 const OWNER_TYPES: Record<OwnedResource, readonly OrgUnitType[]> = {
   event: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
   workshop: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
   vacancy: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY],
   award: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
-  instructor: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
+  // instructor: [OrgUnitType.BRANCH, OrgUnitType.SOCIETY, OrgUnitType.COMMITTEE],
 };
 
 @Injectable()
@@ -54,21 +54,21 @@ export class OrgUnitOwnershipService {
     }
   }
 
-  assertInstructorWorkshopScopes(
-    instructors: Pick<Instructor, 'org_unit_id'>[],
-    workshopOrgUnitId: string | null,
-  ): void {
-    for (const instructor of instructors) {
-      const instructorOrgUnitId = instructor.org_unit_id;
+  // assertInstructorWorkshopScopes(
+  //   instructors: Pick<Instructor, 'org_unit_id'>[],
+  //   workshopOrgUnitId: string | null,
+  // ): void {
+  //   for (const instructor of instructors) {
+  //     const instructorOrgUnitId = instructor.org_unit_id;
 
-      if (
-        instructorOrgUnitId !== workshopOrgUnitId &&
-        (instructorOrgUnitId !== null || workshopOrgUnitId !== null)
-      ) {
-        throw new BadRequestException(
-          'Instructor and workshop must have the same organization unit',
-        );
-      }
-    }
-  }
+  //     if (
+  //       instructorOrgUnitId !== workshopOrgUnitId &&
+  //       (instructorOrgUnitId !== null || workshopOrgUnitId !== null)
+  //     ) {
+  //       throw new BadRequestException(
+  //         'Instructor and workshop must have the same organization unit',
+  //       );
+  //     }
+  //   }
+  // }
 }

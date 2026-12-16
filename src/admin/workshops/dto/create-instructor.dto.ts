@@ -1,6 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID } from 'class-validator';
 import { STRING_MAX_LENGTH } from 'src/constants/variables';
 import {
   IsHumanText,
@@ -8,15 +6,6 @@ import {
 } from 'src/decorators/human-text.decorator';
 
 export class CreateInstructorDto {
-  @ApiPropertyOptional({
-    description: 'Owning organization unit ID',
-    format: 'uuid',
-    nullable: true,
-  })
-  @IsOptional()
-  @IsUUID()
-  org_unit_id?: string | null;
-
   @ApiProperty({
     description: 'Instructor name',
     example: 'Dr. Jane Doe',
