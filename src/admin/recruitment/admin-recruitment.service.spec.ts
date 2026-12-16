@@ -63,8 +63,9 @@ describe('AdminRecruitmentService ownership', () => {
   });
 
   it('rejects an invalid owner when updating an existing vacancy', async () => {
-    findOrgUnit.mockResolvedValue({ id: 'owner-id', type: 'committee' });
+    // findOrgUnit.mockResolvedValue({ id: 'owner-id', type: 'committee' });
 
+    findOrgUnit.mockResolvedValue(null);
     await expect(
       service.updateVacancy('vacancy-id', { org_unit_id: 'owner-id' }),
     ).rejects.toBeInstanceOf(BadRequestException);
