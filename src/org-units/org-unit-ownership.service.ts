@@ -21,6 +21,7 @@ export class OrgUnitOwnershipService {
     private readonly orgUnitsRepository: Repository<OrgUnit>,
   ) {}
 
+  // wether the org unit exists or not
   async assertOrgUnitExists(orgUnitId?: string | null): Promise<void> {
     if (orgUnitId == null) return;
 
@@ -33,6 +34,9 @@ export class OrgUnitOwnershipService {
     }
   }
 
+  // checks wether this unit can be owned by this organizational unit
+  // ex. can an event be owned by a committee? or is it only a society based thing?
+  // For now we would not use it but would be added when needed
   async assertOwnerType(
     orgUnitId: string | null | undefined,
     resource: OwnedResource,

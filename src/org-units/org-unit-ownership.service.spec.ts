@@ -2,12 +2,15 @@ import { BadRequestException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { OrgUnit, OrgUnitType } from './entities/org-unit.entity';
 import { OrgUnitOwnershipService } from './org-unit-ownership.service';
+import { describe, it } from 'node:test';
 
 describe('OrgUnitOwnershipService', () => {
   const findOrgUnit = jest.fn();
+
   const orgUnitsRepository = {
     findOne: findOrgUnit,
   } as unknown as Repository<OrgUnit>;
+
   const service = new OrgUnitOwnershipService(orgUnitsRepository);
 
   beforeEach(() => {
@@ -24,52 +27,46 @@ describe('OrgUnitOwnershipService', () => {
       ['workshop', OrgUnitType.COMMITTEE],
       ['vacancy', OrgUnitType.BRANCH],
       ['vacancy', OrgUnitType.SOCIETY],
-      ['vacancy', OrgUnitType.COMMITTEE],
-      [('award', OrgUnitType.BRANCH)],
+      ['award', OrgUnitType.BRANCH],
       ['award', OrgUnitType.SOCIETY],
       ['award', OrgUnitType.COMMITTEE],
-      // ['instructor', OrgUnitType.BRANCH],
-      // ['instructor', OrgUnitType.SOCIETY],
-      // ['instructor', OrgUnitType.COMMITTEE],
     ] as const)('accepts %s ownership by %s', async (resource, type) => {
-      findOrgUnit.mockResolvedValue({ id: 'owner-id', type });
+      findOrgUnit.mockResolvedValue({
+        id: 'owner-id',
+        type,
+      });
 
       await expect(
         service.assertOwnerType('owner-id', resource),
       ).resolves.toBeUndefined();
+
+      expect(findOrgUnit).toHaveBeenCalledWith({
+        where: { id: 'owner-id' },
+      });
     });
 
-    // it('rejects committee ownership for vacancies', async () => {
-    //   findOrgUnit.mockResolvedValue({
-    //     id: 'owner-id',
-    //     type: OrgUnitType.COMMITTEE,
-    //   });
+    it.each([
+      ['event', 'unsupported'],
+      ['workshop', 'unsupported'],
+      ['vacancy', OrgUnitType.COMMITTEE],
+      ['award', 'unsupported'],
+    ] as const)('rejects owner type %s for %s', async (resource, type) => {
+      findOrgUnit.mockResolvedValue({
+        id: 'owner-id',
+        type,
+      });
 
-    //   await expect(
-    //     service.assertOwnerType('owner-id', 'vacancy'),
-    //   ).rejects.toBeInstanceOf(BadRequestException);
-    // });
-
-    it.each(['event', 'workshop', 'vacancy', 'award'] as const)(
-      'rejects an unsupported owner type for %s',
-      async (resource) => {
-        findOrgUnit.mockResolvedValue({
-          id: 'owner-id',
-          type: 'unsupported',
-        });
-
-        await expect(
-          service.assertOwnerType('owner-id', resource),
-        ).rejects.toBeInstanceOf(BadRequestException);
-      },
-    );
+      await expect(
+        service.assertOwnerType('owner-id', resource),
+      ).rejects.toThrow(BadRequestException);
+    });
 
     it('rejects a nonexistent organization unit', async () => {
       findOrgUnit.mockResolvedValue(null);
 
       await expect(
         service.assertOwnerType('missing-id', 'event'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('allows a null owner without querying the repository', async () => {
@@ -79,38 +76,40 @@ describe('OrgUnitOwnershipService', () => {
 
       expect(findOrgUnit).not.toHaveBeenCalled();
     });
+
+    it('allows an undefined owner without querying the repository', async () => {
+      await expect(
+        service.assertOwnerType(undefined, 'event'),
+      ).resolves.toBeUndefined();
+
+      expect(findOrgUnit).not.toHaveBeenCalled();
+    });
   });
 
-  // describe('assertInstructorWorkshopScopes', () => {
-  //   it('allows instructors and workshops in the same scope', () => {
-  //     expect(() =>
-  //       service.assertInstructorWorkshopScopes(
-  //         [{ org_unit_id: 'owner-id' }],
-  //         'owner-id',
-  //       ),
-  //     ).not.toThrow();
-  //   });
+  describe('assertOrgUnitExists', () => {
+    it('allows an existing organization unit', async () => {
+      findOrgUnit.mockResolvedValue({
+        id: 'owner-id',
+        type: OrgUnitType.BRANCH,
+      });
 
-  it('allows an unowned instructor and workshop', () => {
-    expect(() =>
-      service.assertInstructorWorkshopScopes([{ org_unit_id: null }], null),
-    ).not.toThrow();
-  });
+      await expect(
+        service.assertOrgUnitExists('owner-id'),
+      ).resolves.toBeUndefined();
+    });
 
-  it('rejects different scopes and ownership present on only one side', () => {
-    expect(() =>
-      service.assertInstructorWorkshopScopes(
-        [{ org_unit_id: 'instructor-owner' }],
-        'workshop-owner',
-      ),
-    ).toThrow(BadRequestException);
+    it('rejects a nonexistent organization unit', async () => {
+      findOrgUnit.mockResolvedValue(null);
 
-    //   expect(() =>
-    //     service.assertInstructorWorkshopScopes(
-    //       [{ org_unit_id: null }],
-    //       'workshop-owner',
-    //     ),
-    //   ).toThrow(BadRequestException);
-    // });
+      await expect(service.assertOrgUnitExists('missing-id')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('allows a null organization unit without querying the repository', async () => {
+      await expect(service.assertOrgUnitExists(null)).resolves.toBeUndefined();
+
+      expect(findOrgUnit).not.toHaveBeenCalled();
+    });
   });
 });

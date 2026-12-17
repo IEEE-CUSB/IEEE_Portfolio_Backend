@@ -23,7 +23,7 @@ export class Award {
   @ManyToOne(() => OrgUnit, {
     nullable: true,
     onUpdate: 'CASCADE',
-    onDelete: 'SET NULL',
+    onDelete: 'RESTRICT',
   })
   @JoinColumn({
     name: 'org_unit_id',

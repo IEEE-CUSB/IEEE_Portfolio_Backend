@@ -91,8 +91,9 @@ export class AdminWorkshopsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateWorkshopDto: UpdateWorkshopDto,
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminWorkshopsService.update(id, updateWorkshopDto);
+    return this.adminWorkshopsService.update(id, updateWorkshopDto, req.user);
   }
 
   @Delete(':id')

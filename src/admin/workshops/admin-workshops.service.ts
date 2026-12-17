@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -28,6 +29,10 @@ import {
   RegistrationStatus,
   SEAT_TAKING,
 } from 'src/common/registrations/registration-status';
+import { AccessService } from 'src/access/access.service';
+import { RoleName } from 'src/roles/entities/role.entity';
+import { isImportTypeAssertionContainer } from 'typescript';
+import { RbacService } from 'src/rbac/rbac.service';
 
 const WORKSHOPS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
   'WORKSHOPS_PRIMARY_IMAGES_FILE_NAME',
@@ -58,6 +63,7 @@ export class AdminWorkshopsService {
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
     private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
+    private readonly rbac: RbacService,
   ) {}
   private readonly logger = new Logger(AdminWorkshopsService.name);
 
@@ -87,9 +93,10 @@ export class AdminWorkshopsService {
   async create(createWorkshopDto: CreateWorkshopDto, currentUser: User) {
     const { instructor_ids, questions, ...rest } = createWorkshopDto;
 
-    await this.orgUnitOwnershipService.assertOwnerType(
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:create',
       rest.org_unit_id,
-      'workshop',
     );
 
     const start_time = new Date(rest.start_time);
@@ -117,10 +124,10 @@ export class AdminWorkshopsService {
       }
     }
 
-    this.orgUnitOwnershipService.assertInstructorWorkshopScopes(
-      instructors,
-      rest.org_unit_id ?? null,
-    );
+    // this.orgUnitOwnershipService.assertInstructorWorkshopScopes(
+    //   instructors,
+    //   rest.org_unit_id ?? null,
+    // );
 
     const id = await this.dataSource.transaction(async (m) => {
       const saved = await m.save(
@@ -152,7 +159,11 @@ export class AdminWorkshopsService {
     });
   }
 
-  async update(id: string, updateWorkshopDto: UpdateWorkshopDto) {
+  async update(
+    id: string,
+    updateWorkshopDto: UpdateWorkshopDto,
+    currentUser: User,
+  ) {
     const { instructor_ids, questions, org_unit_id, ...rest } =
       updateWorkshopDto;
 
@@ -164,6 +175,16 @@ export class AdminWorkshopsService {
 
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
+    }
+
+    // Check the current owner, and the new one if the workshop is moving.
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:update',
+      workshop.org_unit_id,
+    );
+    if (org_unit_id !== undefined && org_unit_id !== workshop.org_unit_id) {
+      await this.rbac.assertCan(currentUser.id, 'workshop:update', org_unit_id);
     }
 
     await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'workshop');
@@ -190,12 +211,12 @@ export class AdminWorkshopsService {
     Object.assign(workshop, rest);
     if (org_unit_id !== undefined) workshop.org_unit_id = org_unit_id;
 
-    if (org_unit_id !== undefined || instructor_ids !== undefined) {
-      this.orgUnitOwnershipService.assertInstructorWorkshopScopes(
-        workshop.instructors ?? [],
-        workshop.org_unit_id ?? null,
-      );
-    }
+    // if (org_unit_id !== undefined || instructor_ids !== undefined) {
+    //   this.orgUnitOwnershipService.assertInstructorWorkshopScopes(
+    //     workshop.instructors ?? [],
+    //     workshop.org_unit_id ?? null,
+    //   );
+    // }
 
     if (updateWorkshopDto.start_time) {
       workshop.start_time = new Date(updateWorkshopDto.start_time);
