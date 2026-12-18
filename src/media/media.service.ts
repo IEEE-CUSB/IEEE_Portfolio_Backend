@@ -4,6 +4,7 @@ import { Readable } from 'stream';
 import { UploadedMedia } from './media.types';
 import sharp from 'sharp';
 import { StorageService } from '../storage/storage.service';
+import { heicToSharp, isHeic } from './heic.util';
 
 @Injectable()
 export class MediaService {
@@ -36,7 +37,10 @@ export class MediaService {
   }
 
   async uploadImage(file: any, folder: string): Promise<UploadedMedia> {
-    const webpBuffer = await sharp(file.buffer)
+    const image = isHeic(file.buffer)
+      ? await heicToSharp(file.buffer)
+      : sharp(file.buffer);
+    const webpBuffer = await image
       .webp({ quality: 80 })
       .toBuffer();
 
