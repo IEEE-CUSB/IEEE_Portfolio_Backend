@@ -4,6 +4,8 @@ import { Repository, DeepPartial } from 'typeorm';
 import { Vacancy } from './entities/vacancy.entity';
 import { VacanciesQueryDto } from 'src/admin/recruitment/dto/vacancies-query.dto';
 import { paginate, PaginatedResult } from 'src/common/utils/pagination.util';
+import { AccessService } from 'src/access/access.service';
+import { applyScope } from 'src/rbac/scope/apply-scope';
 
 @Injectable()
 export class VacanciesRepository {
@@ -15,6 +17,8 @@ export class VacanciesRepository {
   /** Admin view: every vacancy, open or closed. */
   async findAllPaginated(
     query: VacanciesQueryDto,
+    access?: AccessService,
+    userId?: string,
   ): Promise<PaginatedResult<Vacancy>> {
     const qb = this.vacanciesRepository
       .createQueryBuilder('vacancy')
@@ -27,6 +31,13 @@ export class VacanciesRepository {
     this.applySearch(qb, query.search);
     this.applyCategory(qb, (query as any).category_id);
     this.applySociety(qb, query.society);
+
+    if (access && userId) {
+      await applyScope(qb, access, userId, 'vacancy:update', {
+        alias: 'vacancy',
+        column: 'org_unit_id',
+      });
+    }
 
     return paginate(qb, query);
   }

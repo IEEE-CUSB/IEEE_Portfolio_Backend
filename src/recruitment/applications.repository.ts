@@ -4,6 +4,8 @@ import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Application } from './entities/application.entity';
 import { ApplicationsQueryDto } from 'src/admin/recruitment/dto/applications-query.dto';
 import { paginate, PaginatedResult } from 'src/common/utils/pagination.util';
+import { AccessService } from 'src/access/access.service';
+import { applyScope } from 'src/rbac/scope/apply-scope';
 
 export interface ApplicationFilters {
   startDate?: string;
@@ -34,6 +36,7 @@ export class ApplicationsRepository {
     const qb = this.applicationsRepository
       .createQueryBuilder('application')
       .leftJoinAndSelect('application.user', 'user')
+      .innerJoin('application.vacancy', 'vacancy')
       .where('application.vacancy_id = :vacancyId', { vacancyId })
       .orderBy('application.created_at', 'DESC')
       .addOrderBy('application.id', 'DESC');
@@ -64,15 +67,33 @@ export class ApplicationsRepository {
   async findByVacancyPaginated(
     vacancyId: string,
     query: ApplicationsQueryDto,
+    access?: AccessService,
+    userId?: string,
   ): Promise<PaginatedResult<Application>> {
-    return paginate(this.buildByVacancyQuery(vacancyId, query), query);
+    const qb = this.buildByVacancyQuery(vacancyId, query);
+    if (access && userId) {
+      await applyScope(qb, access, userId, 'application:read', {
+        alias: 'vacancy',
+        column: 'org_unit_id',
+      });
+    }
+    return paginate(qb, query);
   }
 
   async findByVacancy(
     vacancyId: string,
     filters: ApplicationFilters,
+    access?: AccessService,
+    userId?: string,
   ): Promise<Application[]> {
-    return this.buildByVacancyQuery(vacancyId, filters).getMany();
+    const qb = this.buildByVacancyQuery(vacancyId, filters);
+    if (access && userId) {
+      await applyScope(qb, access, userId, 'application:export', {
+        alias: 'vacancy',
+        column: 'org_unit_id',
+      });
+    }
+    return qb.getMany();
   }
 
   async findByUser(userId: string): Promise<Application[]> {
@@ -102,6 +123,22 @@ export class ApplicationsRepository {
       where: { id },
       relations: ['user'],
     });
+  }
+
+  async findByIdWithUserAndVacancy(id: string): Promise<Application | null> {
+    return this.applicationsRepository.findOne({
+      where: { id },
+      relations: ['user', 'vacancy'],
+    });
+  }
+
+  async findByCvFileKeyWithVacancies(fileKey: string): Promise<Application[]> {
+    return this.applicationsRepository
+      .createQueryBuilder('application')
+      .innerJoinAndSelect('application.user', 'user')
+      .innerJoinAndSelect('application.vacancy', 'vacancy')
+      .where('user.cv_file_key = :fileKey', { fileKey })
+      .getMany();
   }
 
   async findByIdForUser(

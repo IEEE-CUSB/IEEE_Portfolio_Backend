@@ -26,6 +26,7 @@ import { VacancyQuestion } from 'src/recruitment/entities/vacancy-question.entit
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
+import { AccessService } from 'src/access/access.service';
 
 const VACANCIES_MEDIA_FOLDER = resolveMediaFolder(
   'VACANCIES_IMAGES_FILE_NAME',
@@ -72,13 +73,28 @@ export class AdminRecruitmentService {
     @InjectRepository(VacancyQuestion)
     private readonly questionRepo: Repository<VacancyQuestion>,
     private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
+    private readonly access: AccessService,
   ) {}
 
-  createApplicationShare(vacancyId: string) {
+  async createApplicationShare(vacancyId: string, userId: string) {
+    const vacancy = await this.getVacancyOrFail(vacancyId);
+    await this.assertVacancyScope(
+      vacancy,
+      userId,
+      'application:read',
+      'read',
+      true,
+      ERROR_MESSAGES.VACANCY_NOT_FOUND,
+    );
     return this.recruitmentService.createApplicationShare(vacancyId);
   }
 
-  async createVacancy(dto: CreateVacancyDto) {
+  async createVacancy(dto: CreateVacancyDto, userId: string) {
+    await this.assertVacancyUnitPermission(
+      userId,
+      'vacancy:create',
+      dto.org_unit_id,
+    );
     await this.orgUnitOwnershipService.assertOwnerType(
       dto.org_unit_id,
       'vacancy',
@@ -88,8 +104,25 @@ export class AdminRecruitmentService {
     return this.vacanciesRepository.save(vacancy);
   }
 
-  async updateVacancy(id: string, dto: UpdateVacancyDto) {
+  async updateVacancy(id: string, dto: UpdateVacancyDto, userId: string) {
     const { questions, org_unit_id, ...vacancyFields } = dto;
+    const current = await this.getVacancyOrFail(id);
+    const targetOrgUnitId =
+      org_unit_id === undefined ? current.org_unit_id : org_unit_id;
+
+    await this.assertVacancyUnitPermission(
+      userId,
+      'vacancy:update',
+      current.org_unit_id,
+    );
+
+    if (targetOrgUnitId !== current.org_unit_id) {
+      await this.assertVacancyUnitPermission(
+        userId,
+        'vacancy:update',
+        targetOrgUnitId,
+      );
+    }
 
     const vacancy = await this.vacanciesRepository.preload({
       id,
@@ -100,7 +133,12 @@ export class AdminRecruitmentService {
       throw new NotFoundException(ERROR_MESSAGES.VACANCY_NOT_FOUND);
     }
 
-    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'vacancy');
+    if (org_unit_id !== undefined) {
+      await this.orgUnitOwnershipService.assertOwnerType(
+        targetOrgUnitId,
+        'vacancy',
+      );
+    }
 
     await this.vacanciesRepository.save(vacancy);
 
@@ -124,20 +162,30 @@ export class AdminRecruitmentService {
     return this.vacanciesRepository.findById(id);
   }
 
-  async getVacancies(query: VacanciesQueryDto) {
+  async getVacancies(query: VacanciesQueryDto, userId: string) {
     return paginatedResponse(
       'vacancies',
-      await this.vacanciesRepository.findAllPaginated(query),
+      await this.vacanciesRepository.findAllPaginated(
+        query,
+        this.access,
+        userId,
+      ),
     );
   }
 
-  async getApplications(vacancyId: string, query: ApplicationsQueryDto) {
-    await this.getVacancyOrFail(vacancyId);
+  async getApplications(
+    vacancyId: string,
+    query: ApplicationsQueryDto,
+    userId: string,
+  ) {
+    await this.getScopedVacancyOrFail(vacancyId, userId, 'application:read');
 
     const { items, total, page, limit, totalPages } =
       await this.applicationsRepository.findByVacancyPaginated(
         vacancyId,
         query,
+        this.access,
+        userId,
       );
 
     for (const app of items) {
@@ -160,12 +208,23 @@ export class AdminRecruitmentService {
     id: string,
     status: 'PENDING' | 'ACCEPTED' | 'REJECTED',
     message?: string,
+    userId?: string,
   ) {
     // Load with user so we have the email ready for the decision email — no second query later.
-    const application = await this.applicationsRepository.findByIdWithUser(id);
+    const application =
+      await this.applicationsRepository.findByIdWithUserAndVacancy(id);
     if (!application) {
       throw new NotFoundException(ERROR_MESSAGES.APPLICATION_NOT_FOUND);
     }
+
+    if (userId)
+      await this.assertVacancyScope(
+        application.vacancy,
+        userId,
+        'application:review',
+        'write',
+        true,
+      );
 
     // A decision is final: once accepted or rejected, it can't be changed.
     // This also guarantees the applicant never gets two emails.
@@ -251,18 +310,28 @@ export class AdminRecruitmentService {
 
   async exportApplicationsToExcel(
     vacancyId: string,
+    userId: string,
     startDate?: string,
     endDate?: string,
     search?: string,
   ) {
     // Loads questions via relations ['category', 'questions']; 404s if missing
-    const vacancy = await this.getVacancyOrFail(vacancyId);
+    const vacancy = await this.getScopedVacancyOrFail(
+      vacancyId,
+      userId,
+      'application:export',
+    );
 
-    const all = await this.applicationsRepository.findByVacancy(vacancyId, {
-      startDate,
-      endDate,
-      search,
-    });
+    const all = await this.applicationsRepository.findByVacancy(
+      vacancyId,
+      {
+        startDate,
+        endDate,
+        search,
+      },
+      this.access,
+      userId,
+    );
 
     // One row per applicant (list is newest-first, so we keep the latest)
     const seenUsers = new Set<string>();
@@ -397,21 +466,94 @@ export class AdminRecruitmentService {
     };
   }
 
-  async deleteVacancy(id: string) {
+  async deleteVacancy(id: string, userId: string) {
     const vacancy = await this.getVacancyOrFail(id);
+    await this.assertVacancyUnitPermission(
+      userId,
+      'vacancy:delete',
+      vacancy.org_unit_id,
+    );
     await this.vacanciesRepository.remove(vacancy);
     return { success: true };
   }
 
-  async getApplicationCv(id: string) {
-    const application = await this.applicationsRepository.findByIdWithUser(id);
+  async getApplicationCv(id: string, userId: string) {
+    const application =
+      await this.applicationsRepository.findByIdWithUserAndVacancy(id);
     if (!application) {
       throw new NotFoundException(ERROR_MESSAGES.APPLICATION_NOT_FOUND);
     }
+    await this.assertVacancyScope(
+      application.vacancy,
+      userId,
+      'application:read',
+      'read',
+      true,
+    );
     if (!application.user?.cv_file_key) {
       throw new NotFoundException('CV file not found for this user');
     }
     return this.storageService.getFile(application.user.cv_file_key);
+  }
+
+  private async assertVacancyScope(
+    vacancy: { org_unit_id?: string | null } | null | undefined,
+    userId: string,
+    permission: string,
+    mode: 'read' | 'write' = 'read',
+    hideUnauthorized = false,
+    hideUnauthorizedMessage: string = ERROR_MESSAGES.APPLICATION_NOT_FOUND,
+  ) {
+    const orgUnitId = vacancy?.org_unit_id;
+    const deny = () => {
+      if (hideUnauthorized) {
+        throw new NotFoundException(hideUnauthorizedMessage);
+      }
+      throw new ForbiddenException(ERROR_MESSAGES.FORBIDDEN_ACTION);
+    };
+    if (!orgUnitId) {
+      deny();
+      return;
+    }
+    const ids =
+      mode === 'read'
+        ? await this.access.readableUnitIds(userId, permission)
+        : await this.access.accessibleUnitIds(userId, permission);
+    if (!ids.includes(orgUnitId as string)) {
+      deny();
+    }
+  }
+
+  private async assertVacancyUnitPermission(
+    userId: string,
+    permission: string,
+    orgUnitId: string | null | undefined,
+  ) {
+    if (
+      !orgUnitId ||
+      !(await this.access.accessibleUnitIds(userId, permission)).includes(
+        orgUnitId,
+      )
+    ) {
+      throw new ForbiddenException(ERROR_MESSAGES.FORBIDDEN_ACTION);
+    }
+  }
+
+  private async getScopedVacancyOrFail(
+    id: string,
+    userId: string,
+    permission: string,
+  ) {
+    const vacancy = await this.getVacancyOrFail(id);
+    await this.assertVacancyScope(
+      vacancy,
+      userId,
+      permission,
+      'read',
+      true,
+      ERROR_MESSAGES.VACANCY_NOT_FOUND,
+    );
+    return vacancy;
   }
 
   private async getVacancyOrFail(id: string) {
@@ -422,8 +564,13 @@ export class AdminRecruitmentService {
     return vacancy;
   }
 
-  async uploadVacancyImage(id: string, image: any) {
+  async uploadVacancyImage(id: string, image: any, userId: string) {
     const vacancy = await this.getVacancyOrFail(id);
+    await this.assertVacancyUnitPermission(
+      userId,
+      'vacancy:update',
+      vacancy.org_unit_id,
+    );
 
     if (!image) {
       throw new BadRequestException('Image is required');
@@ -447,8 +594,13 @@ export class AdminRecruitmentService {
     return saved;
   }
 
-  async removeVacancyImage(id: string) {
+  async removeVacancyImage(id: string, userId: string) {
     const vacancy = await this.getVacancyOrFail(id);
+    await this.assertVacancyUnitPermission(
+      userId,
+      'vacancy:update',
+      vacancy.org_unit_id,
+    );
 
     if (!vacancy.image_public_id) {
       throw new NotFoundException('No image found for this vacancy');
@@ -464,13 +616,34 @@ export class AdminRecruitmentService {
     return vacancy;
   }
 
-  async downloadApplicationFile(fileKey: string, res: any) {
+  //uses the same application see guard
+  async downloadApplicationFile(fileKey: string, res: any, userId: string) {
     const normalizedKey = path.posix.normalize(fileKey);
 
     if (
       !normalizedKey.startsWith('applications/') ||
       normalizedKey.includes('..')
     ) {
+      throw new ForbiddenException(ERROR_MESSAGES.FORBIDDEN_ACTION);
+    }
+    const applications =
+      await this.applicationsRepository.findByCvFileKeyWithVacancies(
+        normalizedKey,
+      );
+    const authorized = (
+      await Promise.all(
+        applications.map((application) =>
+          application.vacancy?.org_unit_id
+            ? this.access.can(
+                userId,
+                'application:read',
+                application.vacancy.org_unit_id,
+              )
+            : Promise.resolve(false),
+        ),
+      )
+    ).some(Boolean);
+    if (!authorized) {
       throw new ForbiddenException(ERROR_MESSAGES.FORBIDDEN_ACTION);
     }
     try {

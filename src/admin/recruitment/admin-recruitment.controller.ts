@@ -11,6 +11,7 @@ import {
   Query,
   Res,
   UseInterceptors,
+  UseGuards,
   ClassSerializerInterceptor,
   Delete,
   UploadedFile,
@@ -45,6 +46,8 @@ import { ApplicationsQueryDto } from './dto/applications-query.dto';
 import { ResponseMessage } from '../../decorators/response-message.decorator';
 // already imported from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { PermissionGuard } from '../../rbac/permission.guard';
+import { RequirePermission } from '../../rbac/require-permission.decorator';
 import {
   admin_create_vacancy_swagger,
   admin_update_vacancy_swagger,
@@ -60,6 +63,7 @@ import {
 @Controller('admin/recruitment')
 @ApiBearerAuth()
 @UseInterceptors(ClassSerializerInterceptor)
+@UseGuards(PermissionGuard)
 export class AdminRecruitmentController {
   constructor(
     private readonly adminRecruitmentService: AdminRecruitmentService,
@@ -72,8 +76,12 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.VACANCY_CREATED)
-  createVacancy(@Body() dto: CreateVacancyDto) {
-    return this.adminRecruitmentService.createVacancy(dto);
+  @RequirePermission('vacancy:create', { access: 'read' })
+  createVacancy(
+    @Body() dto: CreateVacancyDto,
+    @Req() req: Request & { user: any },
+  ) {
+    return this.adminRecruitmentService.createVacancy(dto, req.user.id);
   }
 
   @Patch('vacancies/:id')
@@ -85,11 +93,13 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.VACANCY_UPDATED)
+  @RequirePermission('vacancy:update', { access: 'read' })
   updateVacancy(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateVacancyDto,
+    @Req() req: Request & { user: any },
   ) {
-    return this.adminRecruitmentService.updateVacancy(id, dto);
+    return this.adminRecruitmentService.updateVacancy(id, dto, req.user.id);
   }
 
   @Get('vacancies')
@@ -99,8 +109,12 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.VACANCIES_RETRIEVED)
-  getVacancies(@Query() query: VacanciesQueryDto) {
-    return this.adminRecruitmentService.getVacancies(query);
+  @RequirePermission('vacancy:update', { access: 'read' })
+  getVacancies(
+    @Req() req: Request & { user: any },
+    @Query() query: VacanciesQueryDto,
+  ) {
+    return this.adminRecruitmentService.getVacancies(query, req.user.id);
   }
 
   @Get('vacancies/:id/applications')
@@ -111,17 +125,30 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.APPLICATIONS_RETRIEVED)
+  @RequirePermission('application:read', { access: 'read' })
   getApplications(
     @Param('id', ParseUUIDPipe) vacancyId: string,
     @Query() query: ApplicationsQueryDto,
+    @Req() req: Request & { user: any },
   ) {
-    return this.adminRecruitmentService.getApplications(vacancyId, query);
+    return this.adminRecruitmentService.getApplications(
+      vacancyId,
+      query,
+      req.user.id,
+    );
   }
 
   @Post('vacancies/:id/applications/share')
   @ResponseMessage('Read-only application share link created')
-  createApplicationShare(@Param('id', ParseUUIDPipe) vacancyId: string) {
-    return this.adminRecruitmentService.createApplicationShare(vacancyId);
+  @RequirePermission('application:read', { access: 'read' })
+  createApplicationShare(
+    @Param('id', ParseUUIDPipe) vacancyId: string,
+    @Req() req: Request & { user: any },
+  ) {
+    return this.adminRecruitmentService.createApplicationShare(
+      vacancyId,
+      req.user.id,
+    );
   }
 
   @Patch('applications/:id/status')
@@ -132,14 +159,17 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.APPLICATION_STATUS_UPDATED)
+  @RequirePermission('application:review', { access: 'read' })
   updateApplicationStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateApplicationStatusDto,
+    @Req() req: Request & { user: any },
   ) {
     return this.adminRecruitmentService.updateApplicationStatus(
       id,
       dto.status,
       dto.message,
+      req.user.id,
     );
   }
 
@@ -156,15 +186,18 @@ export class AdminRecruitmentController {
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
   @ApiQuery({ name: 'search', required: false, type: String })
+  @RequirePermission('application:export', { access: 'read' })
   async exportApplicationsToExcel(
     @Param('id', ParseUUIDPipe) vacancyId: string,
     @Res() res: Response,
+    @Req() req: Request & { user: any },
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
     @Query('search') search?: string,
   ) {
     const file = await this.adminRecruitmentService.exportApplicationsToExcel(
       vacancyId,
+      req.user.id,
       startDate,
       endDate,
       search,
@@ -187,8 +220,12 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.VACANCY_DELETED)
-  deleteVacancy(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminRecruitmentService.deleteVacancy(id);
+  @RequirePermission('vacancy:delete', { access: 'read' })
+  deleteVacancy(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request & { user: any },
+  ) {
+    return this.adminRecruitmentService.deleteVacancy(id, req.user.id);
   }
 
   @Post('vacancies/:id/image')
@@ -209,11 +246,17 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.IMAGE_UPLOADED)
+  @RequirePermission('vacancy:update', { access: 'read' })
   uploadVacancyImage(
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() image: any,
+    @Req() req: Request & { user: any },
   ) {
-    return this.adminRecruitmentService.uploadVacancyImage(id, image);
+    return this.adminRecruitmentService.uploadVacancyImage(
+      id,
+      image,
+      req.user.id,
+    );
   }
 
   @Delete('vacancies/:id/image')
@@ -224,8 +267,12 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.IMAGE_DELETED)
-  removeVacancyImage(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminRecruitmentService.removeVacancyImage(id);
+  @RequirePermission('vacancy:update', { access: 'read' })
+  removeVacancyImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request & { user: any },
+  ) {
+    return this.adminRecruitmentService.removeVacancyImage(id, req.user.id);
   }
 
   @Get('applications/:id/cv')
@@ -235,11 +282,16 @@ export class AdminRecruitmentController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.APPLICATION_NOT_FOUND)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
+  @RequirePermission('application:read', { access: 'read' })
   async viewApplicationCv(
     @Param('id', ParseUUIDPipe) id: string,
     @Res() res: Response,
+    @Req() req: Request & { user: any },
   ) {
-    const file = await this.adminRecruitmentService.getApplicationCv(id);
+    const file = await this.adminRecruitmentService.getApplicationCv(
+      id,
+      req.user.id,
+    );
     res.set({
       'Content-Type': file.contentType,
       'Content-Disposition': `inline; filename="CV.pdf"`,
@@ -254,13 +306,19 @@ export class AdminRecruitmentController {
   @ApiOkResponse({ description: 'File downloaded successfully' })
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
+  @RequirePermission('application:read', { access: 'read' })
   async downloadApplicationFile(
     @Query('key') fileKey: string,
     @Res() res: Response,
+    @Req() req: Request & { user: any },
   ) {
     if (!fileKey) {
       return res.status(400).json({ message: 'File key is required' });
     }
-    return this.adminRecruitmentService.downloadApplicationFile(fileKey, res);
+    return this.adminRecruitmentService.downloadApplicationFile(
+      fileKey,
+      res,
+      req.user.id,
+    );
   }
 }

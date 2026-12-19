@@ -75,6 +75,7 @@ export class Vacancy {
   @UpdateDateColumn()
   updated_at!: Date;
 
+  // TODO: derive society from org_unit_id to avoid maintaining two sources of truth.
   @Column({ type: 'enum', enum: Society, nullable: true })
   society!: Society | null;
 }
