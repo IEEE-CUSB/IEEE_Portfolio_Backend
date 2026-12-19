@@ -149,7 +149,8 @@ export const SUCCESS_MESSAGES = {
   ROLE_CREATED: 'Role created successfully',
   ROLE_UPDATED: 'Role updated successfully',
   ROLE_DELETED: 'Role deleted successfully',
-
+  ROLE_ASSIGNED: 'Role assigned successfully',
+  ROLE_ASSIGNMENT_REVOKED: 'Role assignment revoked successfully',
   // events
   EVENT_CREATED: 'Event created successfully',
   EVENT_UPDATED: 'Event updated successfully',
