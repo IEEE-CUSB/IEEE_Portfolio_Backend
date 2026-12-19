@@ -31,7 +31,7 @@ export class SqlAccessRepository implements AccessRepository {
 
   loadUnits(): Promise<UnitNode[]> {
     return this.db.query(
-      `SELECT id, type, parent_id AS "parentId" FROM org_units`,
+      `SELECT id, type, parent_id AS "parentId", name FROM org_units`,
     );
   }
 

@@ -20,6 +20,42 @@ const user_example = {
   created_at: '2026-11-29T15:28:26.798Z',
 };
 
+export const get_my_access_swagger = {
+  operation: {
+    summary: 'Get current user access per unit',
+    description:
+      'Returns every org unit (branch, society, committee) where the current user holds at least one permission right now, with the permissions held there. Only active role assignments count (starts_at <= now, ends_at null or in the future), and inherit_down assignments are expanded to the units they cover. Use it to show or hide UI only: the backend re-checks the permission on every request. An empty units array means the user has no permissions anywhere.',
+  },
+  responses: {
+    success: {
+      description: 'Current user access retrieved successfully',
+      schema: {
+        example: {
+          data: {
+            units: [
+              {
+                unitId: '2f1c6a52-8f0e-4b8e-9a51-6f3b1f0c1a01',
+                name: 'RAS',
+                type: 'society',
+                parentId: '0b6f2a10-1d3c-4e5f-8a9b-0c1d2e3f4a5b',
+                permissions: ['event:create', 'event:read', 'event:update'],
+              },
+              {
+                unitId: '7a9d3e44-2b1c-4d5e-8f60-7182a3b4c5d6',
+                name: 'RAS IT',
+                type: 'committee',
+                parentId: '2f1c6a52-8f0e-4b8e-9a51-6f3b1f0c1a01',
+                permissions: ['event:create', 'event:read', 'event:update'],
+              },
+            ],
+          },
+          message: SUCCESS_MESSAGES.AUTH_ME_ACCESS,
+        },
+      },
+    },
+  },
+};
+
 export const get_current_user_swagger = {
   operation: {
     summary: 'Get current user',

@@ -140,6 +140,7 @@ export const SUCCESS_MESSAGES = {
   PASSWORD_CONFIRMED: 'Password confirmed successfully',
   USER_UPDATED: 'User Data Updated Successfully',
   AUTH_ME: 'Current user retrieved successfully',
+  AUTH_ME_ACCESS: 'Current user access retrieved successfully',
   PROFILE_UPDATED: 'Profile updated successfully',
   // OAuth completion
   BIRTH_DATE_SET: 'Birth date set successfully',
