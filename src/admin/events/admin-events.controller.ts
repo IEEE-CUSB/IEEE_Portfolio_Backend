@@ -12,6 +12,7 @@ import {
   UploadedFile,
   UploadedFiles,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBody,
@@ -56,14 +57,18 @@ import {
 } from './admin-events.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
+import { PermissionGuard } from 'src/rbac/permission.guard';
+import { RequirePermission } from 'src/rbac/require-permission.decorator';
 
 @ApiTags('admin/events')
 @Controller('admin/events')
 @ApiBearerAuth()
+@UseGuards(PermissionGuard)
 export class AdminEventsController {
   constructor(private readonly adminEventsService: AdminEventsService) {}
 
   @Post()
+  @RequirePermission('event:create', { access: 'write' })
   @ApiOperation(admin_create_event_swagger.operation)
   @ApiCreatedResponse(admin_create_event_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -75,10 +80,11 @@ export class AdminEventsController {
     @Body() createEventDto: CreateEventDto,
     @Req() req: Request & { user: User },
   ) {
-    return this.adminEventsService.create(createEventDto, req.user);
+    return this.adminEventsService.create(createEventDto, req.user.id);
   }
 
   @Patch(':id')
+  @RequirePermission('event:update', { access: 'write' })
   @ApiOperation(admin_update_event_swagger.operation)
   @ApiOkResponse(admin_update_event_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -90,11 +96,13 @@ export class AdminEventsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateEventDto: UpdateEventDto,
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminEventsService.update(id, updateEventDto);
+    return this.adminEventsService.update(id, updateEventDto, req.user.id);
   }
 
   @Post(':id/image')
+  @RequirePermission('event:update', { access: 'write' })
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_primary_event_image_swagger.body)
@@ -110,11 +118,13 @@ export class AdminEventsController {
   uploadPrimaryImage(
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() image: any,
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminEventsService.uploadPrimaryImage(id, image);
+    return this.adminEventsService.uploadPrimaryImage(id, image, req.user.id);
   }
 
   @Delete(':id/image')
+  @RequirePermission('event:update', { access: 'write' })
   @ApiOperation(admin_delete_primary_event_image_swagger.operation)
   @ApiOkResponse(admin_delete_primary_event_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -122,11 +132,15 @@ export class AdminEventsController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.EVENT_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.IMAGE_DELETED)
-  deletePrimaryImage(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminEventsService.removePrimaryImage(id);
+  deletePrimaryImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request & { user: User },
+  ) {
+    return this.adminEventsService.removePrimaryImage(id, req.user.id);
   }
 
   @Delete(':id')
+  @RequirePermission('event:delete', { access: 'write' })
   @ApiOperation(admin_delete_event_swagger.operation)
   @ApiOkResponse(admin_delete_event_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -134,11 +148,15 @@ export class AdminEventsController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.EVENT_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.EVENT_DELETED)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminEventsService.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request & { user: User },
+  ) {
+    return this.adminEventsService.remove(id, req.user.id);
   }
 
   @Post(':id/images')
+  @RequirePermission('event:update', { access: 'write' })
   @UseInterceptors(FilesInterceptor('images', 10))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_event_images_swagger.body)
@@ -152,11 +170,13 @@ export class AdminEventsController {
   uploadImages(
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFiles() images: any[],
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminEventsService.addImages(id, images || []);
+    return this.adminEventsService.addImages(id, images || [], req.user.id);
   }
 
   @Delete(':id/images/:imageId')
+  @RequirePermission('event:update', { access: 'write' })
   @ApiOperation(admin_delete_event_image_swagger.operation)
   @ApiOkResponse(admin_delete_event_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -167,11 +187,13 @@ export class AdminEventsController {
   deleteImage(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('imageId', ParseUUIDPipe) imageId: string,
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminEventsService.removeImage(id, imageId);
+    return this.adminEventsService.removeImage(id, imageId, req.user.id);
   }
 
   @Get(':id/registrations')
+  @RequirePermission('event:registrations:read', { access: 'read' })
   @ApiOperation(admin_get_event_registrations_swagger.operation)
   @ApiOkResponse(admin_get_event_registrations_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -181,11 +203,18 @@ export class AdminEventsController {
   getEventRegistrations(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() q: PaginationQueryDto,
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminEventsService.getEventRegistrations(id, q.page, q.limit);
+    return this.adminEventsService.getEventRegistrations(
+      id,
+      q.page,
+      q.limit,
+      req.user.id,
+    );
   }
 
   @Patch(':id/registrations/:registrationId/status')
+  @RequirePermission('event:registrations:update', { access: 'write' })
   @ApiOperation(admin_update_registration_status_swagger.operation)
   @ApiOkResponse(admin_update_registration_status_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -198,31 +227,38 @@ export class AdminEventsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('registrationId', ParseUUIDPipe) registrationId: string,
     @Body() updateStatusDto: UpdateRegistrationStatusDto,
+    @Req() req: Request & { user: User },
   ) {
     return this.adminEventsService.updateRegistrationStatus(
       id,
       registrationId,
       updateStatusDto.status,
+      req.user.id,
       updateStatusDto.message,
     );
   }
 
   @Post(':id/bulk-register')
+  @RequirePermission('event:registrations:bulk', { access: 'write' })
   @ApiOperation(admin_bulk_register_swagger.operation)
   @ApiCreatedResponse(admin_bulk_register_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
-  @ApiBadRequestErrorResponse('User(s) not found: <id1, id2>')
+  @ApiBadRequestErrorResponse(ERROR_MESSAGES.USER_OR_MORE_USERS_NOT_FOUND)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.EVENT_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
-  @ResponseMessage('Users registered successfully')
+  @ResponseMessage(
+    admin_bulk_register_swagger.responses.success.schema.example.message,
+  )
   async bulkRegisterUsers(
     @Param('id', ParseUUIDPipe) eventId: string,
     @Body() bulkRegisterDto: BulkRegisterUsersDto,
+    @Req() req: Request & { user: User },
   ) {
     return this.adminEventsService.bulkRegisterUsers(
       eventId,
       bulkRegisterDto.user_ids,
+      req.user.id,
     );
   }
 }

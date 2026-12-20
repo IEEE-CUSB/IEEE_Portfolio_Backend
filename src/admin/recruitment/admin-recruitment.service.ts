@@ -630,6 +630,8 @@ export class AdminRecruitmentService {
       await this.applicationsRepository.findByCvFileKeyWithVacancies(
         normalizedKey,
       );
+
+    // Todo: just change this endpoint to take the application id instead of a random filekey
     const authorized = (
       await Promise.all(
         applications.map((application) =>

@@ -9,11 +9,13 @@ import { AdminEventsService } from './admin-events.service';
 import { EventQuestion } from 'src/events/entities/event-question.entity';
 import { MailModule } from 'src/mail/mail.module';
 import { OrgUnitsModule } from 'src/org-units/org-units.module';
+import { RbacModule } from 'src/rbac/rbac.module';
 
 @Module({
   imports: [
     MailModule,
     OrgUnitsModule,
+    RbacModule,
     TypeOrmModule.forFeature([
       Event,
       EventImage,

@@ -4,7 +4,7 @@ export const REQUIRE_PERMISSION_KEY = 'rbac:require-permission';
 export const SKIP_PERMISSION_CHECK_KEY = 'rbac:skip-permission-check';
 
 export interface RequirePermissionOptions {
-  /** 'write' (default) needs a concrete unit;
+  /** 'write' needs a concrete unit;
    * 'read' = permission anywheres, rows narrowed by the scope helper. */
   access?: 'read' | 'write';
 
@@ -22,7 +22,6 @@ export const RequirePermission = (
   options: RequirePermissionOptions = {},
 ) =>
   SetMetadata<string, PermissionMetadata>(REQUIRE_PERMISSION_KEY, {
-    access: 'write',
     ...options,
     permission,
   });

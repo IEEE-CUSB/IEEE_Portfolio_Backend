@@ -102,6 +102,13 @@ export class PermissionGuard implements CanActivate {
     // without decorator, returns false
     if (!meta) return { allowed: false, reason: 'no-permission-declared' };
 
+    if (meta.access === undefined) {
+      return { allowed: false, reason: 'missing-access-level' };
+    }
+    if (meta.access !== 'read' && meta.access !== 'write') {
+      return { allowed: false, reason: 'invalid-access-level' };
+    }
+
     const userId: string | undefined = req.user?.id;
 
     // no user
