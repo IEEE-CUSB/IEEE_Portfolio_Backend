@@ -159,4 +159,12 @@ export class CreateWorkshopDto {
   @ValidateNested({ each: true })
   @Type(() => VacancyQuestionDto)
   questions?: VacancyQuestionDto[];
+
+  @ApiPropertyOptional({
+    default: true,
+    description: 'Whether registering needs an uploaded CV',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requires_cv?: boolean;
 }

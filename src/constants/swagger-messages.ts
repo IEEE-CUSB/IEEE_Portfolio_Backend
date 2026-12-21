@@ -58,7 +58,7 @@ export const ERROR_MESSAGES = {
   WORKSHOP_FULL: 'Workshop capacity is full',
   WORKSHOP_INVALID_TIME_RANGE: 'Invalid workshop time range',
   WORKSHOP_END_TIME_IN_PAST: 'Workshop end time cannot be in the past',
-  CV_REQUIRED: 'You must upload your CV before registering for a workshop',
+  CV_REQUIRED: 'You must upload your CV in your profile before registering',
 
   // board
   BOARD_MEMBER_NOT_FOUND: 'Board member not found',

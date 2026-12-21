@@ -15,6 +15,7 @@ import { WorkshopsRepository } from './workshops.repository';
 import { validateAnswers } from 'src/common/forms/validate-answers';
 
 import { SEAT_TAKING } from 'src/common/registrations/registration-status';
+import { assertCvIfRequired } from 'src/common/registrations/require-cv';
 
 @Injectable()
 export class WorkshopsService {
@@ -121,6 +122,8 @@ export class WorkshopsService {
         ERROR_MESSAGES.WORKSHOP_REGISTRATION_CLOSED,
       );
     }
+
+    assertCvIfRequired(workshop, currentUser);
 
     const questions = await this.workshopsRepository.findQuestions(workshopId);
 

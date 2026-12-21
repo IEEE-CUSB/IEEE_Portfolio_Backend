@@ -25,6 +25,7 @@ import {
   ApiBadRequestErrorResponse,
   ApiConflictErrorResponse,
   ApiInternalServerError,
+  ApiForbiddenErrorResponse,
   ApiNotFoundErrorResponse,
   ApiUnauthorizedErrorResponse,
 } from 'src/decorators/swagger-error-responses.decorator';
@@ -125,6 +126,7 @@ export class EventsController {
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.EVENT_REGISTRATION_CLOSED)
   @ApiConflictErrorResponse(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED)
+  @ApiForbiddenErrorResponse(ERROR_MESSAGES.CV_REQUIRED)
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.EVENT_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.EVENT_REGISTERED)
