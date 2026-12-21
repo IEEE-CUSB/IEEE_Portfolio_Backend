@@ -35,7 +35,6 @@ import {
 } from 'src/constants/swagger-messages';
 import { User } from 'src/users/entities/user.entity';
 import { OptionalJwtGuard } from 'src/auth/guards/optional-jwt.guard';
-import { CvUploadedGuard } from 'src/auth/guards/cv-uploaded.guard';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import {
   get_all_workshops_swagger,
@@ -116,7 +115,7 @@ export class WorkshopsController {
     return this.workshopsService.getQuestions(id);
   }
 
-  @UseGuards(AuthGuard('jwt'), CvUploadedGuard)
+  @UseGuards(AuthGuard('jwt'))
   @Post(':id/register')
   @ApiBearerAuth()
   @ApiOperation(register_workshop_swagger.operation)

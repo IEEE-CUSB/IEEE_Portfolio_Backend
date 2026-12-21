@@ -113,4 +113,7 @@ export class Workshop {
 
   @OneToMany(() => WorkshopQuestion, (q) => q.workshop)
   questions!: WorkshopQuestion[];
+
+  @Column({ type: 'boolean', default: true })
+  requires_cv!: boolean;
 }

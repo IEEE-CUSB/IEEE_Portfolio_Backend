@@ -103,4 +103,12 @@ export class CreateEventDto {
   @IsOptional()
   @IsBoolean()
   requires_approval?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Whether registering needs an uploaded CV',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requires_cv?: boolean;
 }

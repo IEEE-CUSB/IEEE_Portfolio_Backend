@@ -25,6 +25,7 @@ import { validateAnswers } from 'src/common/forms/validate-answers';
 
 // Registrations that consume event capacity.
 import { SEAT_TAKING } from 'src/common/registrations/registration-status';
+import { assertCvIfRequired } from 'src/common/registrations/require-cv';
 
 @Injectable()
 export class EventsService {
@@ -141,6 +142,8 @@ export class EventsService {
       if (new Date() > event.registration_deadline) {
         throw new BadRequestException(ERROR_MESSAGES.EVENT_REGISTRATION_CLOSED);
       }
+
+      assertCvIfRequired(event, currentUser);
 
       // Retrieve registration questions.
       const questions = await m.find(EventQuestion, {

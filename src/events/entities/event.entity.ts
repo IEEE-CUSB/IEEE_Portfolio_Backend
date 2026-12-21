@@ -88,4 +88,7 @@ export class Event {
 
   @Column({ type: 'boolean', default: false })
   requires_approval!: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  requires_cv!: boolean;
 }
