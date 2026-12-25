@@ -26,21 +26,6 @@ export class EventsRepository {
     limit: number,
     filters: EventFilters,
   ): Promise<[Event[], number]> {
-    const query = this.eventsRepository
-      .createQueryBuilder('event')
-      .leftJoinAndSelect('event.images', 'images')
-      .leftJoinAndSelect('event.category', 'category');
-
-    if (filters.publishedOnly) {
-      query.where('event.is_published = :is_published', { is_published: true });
-    }
-
-    if (filters.status === 'upcoming') {
-      query.andWhere('event.end_time >= NOW()');
-    } else if (filters.status === 'completed') {
-      query.andWhere('event.end_time < NOW()');
-    }
-
     const sortDir =
       filters.sort === 'asc'
         ? 'ASC'
@@ -50,32 +35,69 @@ export class EventsRepository {
             ? 'ASC'
             : 'DESC';
 
-    query
-      .orderBy('event.start_time', sortDir)
-      .addOrderBy('images.sort_order', 'ASC')
-      .skip((page - 1) * limit)
-      .take(limit);
+    // Step 1: Paginate strictly on the events table (no OneToMany joins) so
+    // gallery images never multiply rows or skew TypeORM's getManyAndCount().
+    const idQuery = this.eventsRepository.createQueryBuilder('event');
+
+    if (filters.publishedOnly) {
+      idQuery.where('event.is_published = :is_published', {
+        is_published: true,
+      });
+    }
+
+    if (filters.status === 'upcoming') {
+      idQuery.andWhere('event.end_time >= NOW()');
+    } else if (filters.status === 'completed') {
+      idQuery.andWhere('event.end_time < NOW()');
+    }
 
     if (filters.search) {
-      query.andWhere(
+      idQuery.andWhere(
         '(event.title ILIKE :search OR event.description ILIKE :search)',
         { search: `%${filters.search}%` },
       );
     }
 
     if (filters.location) {
-      query.andWhere('event.location ILIKE :location', {
+      idQuery.andWhere('event.location ILIKE :location', {
         location: `%${filters.location}%`,
       });
     }
 
     if (filters.category_id) {
-      query.andWhere('event.category_id = :category_id', {
+      idQuery.andWhere('event.category_id = :category_id', {
         category_id: filters.category_id,
       });
     }
 
-    return query.getManyAndCount();
+    const [pageEvents, total] = await idQuery
+      .select(['event.id', 'event.start_time'])
+      .orderBy('event.start_time', sortDir)
+      .addOrderBy('event.id', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    if (pageEvents.length === 0) {
+      return [[], total];
+    }
+
+    // Step 2: Hydrate the exact page IDs with category & sorted gallery images.
+    const ids = pageEvents.map((e) => e.id);
+    const hydrated = await this.eventsRepository
+      .createQueryBuilder('event')
+      .leftJoinAndSelect('event.images', 'images')
+      .leftJoinAndSelect('event.category', 'category')
+      .where('event.id IN (:...ids)', { ids })
+      .orderBy('images.sort_order', 'ASC')
+      .getMany();
+
+    const byId = new Map(hydrated.map((e) => [e.id, e]));
+    const ordered = ids
+      .map((id) => byId.get(id))
+      .filter((e): e is Event => Boolean(e));
+
+    return [ordered, total];
   }
 
   async findById(id: string): Promise<Event | null> {
