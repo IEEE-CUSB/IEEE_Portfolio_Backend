@@ -13,5 +13,6 @@ RUN npm run build
 
 EXPOSE 3000
 
-# Start script: Run migrations, seed vTools events idempotently (WebP -> MinIO), then start the server!
-CMD npm run migration:run && SEED_NON_FATAL=true npm run seed:vtools-events:prod && npm run start:prod
+# Start script: Run migrations first, then start the server!
+# To import vTools events after deploying: docker compose exec backend npm run seed:vtools-events:prod
+CMD npm run migration:run && npm run start:prod

@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { createHash } from 'crypto';
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import sharp from 'sharp';
@@ -334,11 +335,23 @@ export async function seedVtoolsEvents(
       caption: string | null;
       sort_order: number;
     }> = [];
+    const seenGalleryHashes = new Map<string, number>();
 
     for (let idx = 0; idx < item.gallery_images.length; idx++) {
       const gImg = item.gallery_images[idx];
       const buf = await fetchNormalized(gImg.url);
       if (!buf) continue;
+
+      const hash = createHash('sha256').update(buf).digest('hex');
+      if (seenGalleryHashes.has(hash)) {
+        // Same photo appeared as both cover and a media attachment: keep once and preserve its caption if missing
+        const existingIdx = seenGalleryHashes.get(hash)!;
+        if (!uploadedGallery[existingIdx].caption && gImg.caption) {
+          uploadedGallery[existingIdx].caption = gImg.caption;
+        }
+        continue;
+      }
+
       try {
         const uploaded = await uploadWebpWithRetry(
           mediaService,
@@ -346,6 +359,7 @@ export async function seedVtoolsEvents(
           `vtools-${item.vtools_id}-gallery-${idx}.webp`,
           EVENTS_GALLERY_MEDIA_FOLDER,
         );
+        seenGalleryHashes.set(hash, uploadedGallery.length);
         uploadedGallery.push({
           image_url: uploaded.url,
           image_public_id: uploaded.public_id,

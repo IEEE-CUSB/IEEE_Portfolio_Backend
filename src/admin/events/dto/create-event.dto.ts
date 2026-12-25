@@ -10,6 +10,7 @@ import {
   IsBoolean,
   IsOptional,
   IsArray,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -17,7 +18,7 @@ import { STRING_MAX_LENGTH } from 'src/constants/variables';
 import { IsHumanText } from 'src/decorators/human-text.decorator';
 import { VacancyQuestionDto } from 'src/admin/recruitment/dto/create-vacancy.dto';
 import { EventLocationType } from 'src/events/entities/event.entity';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export class CreateEventDto {
   @ApiProperty({
@@ -123,10 +124,20 @@ export class CreateEventDto {
   @IsEnum(EventLocationType)
   location_type?: EventLocationType;
 
-  @ApiPropertyOptional({ description: 'External map link for the venue' })
+  @ApiPropertyOptional({
+    description: 'External map link for the venue',
+    nullable: true,
+  })
   @IsOptional()
-  @IsUrl()
-  map_url?: string;
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? null : value,
+  )
+  @ValidateIf((_obj, value) => value !== null && value !== undefined)
+  @IsUrl(
+    { require_protocol: true },
+    { message: 'Map link must be a valid URL starting with http:// or https://' },
+  )
+  map_url?: string | null;
 
   @ApiPropertyOptional({ description: 'Official IEEE vTools event URL' })
   @IsOptional()
