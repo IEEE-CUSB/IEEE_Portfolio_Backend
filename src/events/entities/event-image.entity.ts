@@ -31,6 +31,9 @@ export class EventImage {
   @Column({ type: 'varchar', nullable: true })
   image_public_id!: string | null;
 
+  @Column({ type: 'varchar', nullable: true })
+  caption!: string | null;
+
   @Column({ type: 'int', default: 0 })
   sort_order!: number;
 

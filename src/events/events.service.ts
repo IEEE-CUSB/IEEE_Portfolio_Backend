@@ -79,6 +79,8 @@ export class EventsService {
     location?: string,
     category_id?: string,
     include_unpublished?: boolean,
+    status?: 'upcoming' | 'completed',
+    sort?: 'asc' | 'desc',
   ) {
     const isAdmin =
       currentUser?.role?.name === RoleName.ADMIN ||
@@ -91,6 +93,8 @@ export class EventsService {
         search,
         location,
         category_id,
+        status,
+        sort,
         publishedOnly: !(isAdmin && include_unpublished),
       },
     );
@@ -115,11 +119,7 @@ export class EventsService {
       throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
     }
 
-    if (currentUser) {
-      return this.enrichEventWithDetails(event, currentUser);
-    }
-
-    return event;
+    return this.enrichEventWithDetails(event, currentUser);
   }
 
   // Register a user for an event.

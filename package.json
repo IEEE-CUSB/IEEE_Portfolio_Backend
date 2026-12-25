@@ -23,7 +23,9 @@
     "migration:create": "typeorm-ts-node-commonjs migration:create src/migrations/%npm_config_name%",
     "migration:run": "typeorm-ts-node-commonjs -d src/databases/data-source.ts migration:run",
     "migration:revert": "typeorm-ts-node-commonjs -d src/databases/data-source.ts migration:revert",
-    "migration:show": "typeorm-ts-node-commonjs -d src/databases/data-source.ts migration:show"
+    "migration:show": "typeorm-ts-node-commonjs -d src/databases/data-source.ts migration:show",
+    "seed:vtools-events": "ts-node -r tsconfig-paths/register src/events/seeds/vtools-events.seed.ts",
+    "seed:vtools-events:prod": "node --max-old-space-size=512 dist/src/events/seeds/vtools-events.seed.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1073.0",

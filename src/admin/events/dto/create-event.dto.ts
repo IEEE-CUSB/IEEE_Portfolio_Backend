@@ -3,6 +3,8 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsString,
+  IsUrl,
   IsUUID,
   Min,
   IsBoolean,
@@ -14,6 +16,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { STRING_MAX_LENGTH } from 'src/constants/variables';
 import { IsHumanText } from 'src/decorators/human-text.decorator';
 import { VacancyQuestionDto } from 'src/admin/recruitment/dto/create-vacancy.dto';
+import { EventLocationType } from 'src/events/entities/event.entity';
 import { Type } from 'class-transformer';
 
 export class CreateEventDto {
@@ -32,7 +35,7 @@ export class CreateEventDto {
     description: 'Event description',
     example: 'A hands-on workshop on AI fundamentals and applications.',
   })
-  @IsHumanText({ minLength: 6, maxLength: 1000, fieldLabel: 'description' })
+  @IsHumanText({ minLength: 6, maxLength: 10000, fieldLabel: 'description' })
   description!: string;
 
   @ApiProperty({
@@ -111,4 +114,60 @@ export class CreateEventDto {
   @IsOptional()
   @IsBoolean()
   requires_cv?: boolean;
+
+  @ApiPropertyOptional({
+    enum: EventLocationType,
+    default: EventLocationType.PHYSICAL,
+  })
+  @IsOptional()
+  @IsEnum(EventLocationType)
+  location_type?: EventLocationType;
+
+  @ApiPropertyOptional({ description: 'External map link for the venue' })
+  @IsOptional()
+  @IsUrl()
+  map_url?: string;
+
+  @ApiPropertyOptional({ description: 'Official IEEE vTools event URL' })
+  @IsOptional()
+  @IsUrl()
+  vtools_url?: string;
+
+  @ApiPropertyOptional({ description: 'Sub-category label' })
+  @IsOptional()
+  @IsString()
+  sub_category?: string;
+
+  @ApiPropertyOptional({ description: 'Reported total attendance count' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  attendees_count?: number;
+
+  @ApiPropertyOptional({ description: 'Reported IEEE member attendees count' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  ieee_members_count?: number;
+
+  @ApiPropertyOptional({ type: [String], description: 'Event co-sponsors' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  cosponsors?: string[];
+
+  @ApiPropertyOptional({ type: [String], description: 'Event tags' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tags?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Hosting IEEE organizational units / societies',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  hosts?: string[];
 }

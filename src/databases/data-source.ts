@@ -34,6 +34,7 @@ const base_config: any = {
     'src/events/entities/event.entity.ts',
     'src/events/entities/event-image.entity.ts',
     'src/events/entities/event-registration.entity.ts',
+    'src/events/entities/event-speaker.entity.ts',
     'src/board/entities/board-member.entity.ts',
     'src/awards/entities/award.entity.ts',
     'src/categories/entities/category.entity.ts',

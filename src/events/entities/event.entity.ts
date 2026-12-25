@@ -11,9 +11,16 @@ import {
 } from 'typeorm';
 import { EventRegistration } from './event-registration.entity';
 import { EventImage } from './event-image.entity';
+import { EventSpeaker } from './event-speaker.entity';
 
 import { Category } from '../../categories/entities/category.entity';
 import { EventQuestion } from './event-question.entity';
+
+export enum EventLocationType {
+  PHYSICAL = 'physical',
+  VIRTUAL = 'virtual',
+  HYBRID = 'hybrid',
+}
 
 @Entity('events')
 export class Event {
@@ -91,4 +98,41 @@ export class Event {
 
   @Column({ type: 'boolean', default: false })
   requires_cv!: boolean;
+
+  @Column({ type: 'int', unique: true, nullable: true })
+  vtools_id!: number | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  vtools_url!: string | null;
+
+  @Column({
+    type: 'enum',
+    enum: EventLocationType,
+    default: EventLocationType.PHYSICAL,
+  })
+  location_type!: EventLocationType;
+
+  @Column({ type: 'varchar', nullable: true })
+  map_url!: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  attendees_count!: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  ieee_members_count!: number | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  sub_category!: string | null;
+
+  @Column({ type: 'text', array: true, nullable: true })
+  cosponsors!: string[] | null;
+
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  tags!: string[];
+
+  @Column({ type: 'text', array: true, nullable: true })
+  hosts!: string[] | null;
+
+  @OneToMany(() => EventSpeaker, (speaker) => speaker.event)
+  speakers!: EventSpeaker[];
 }

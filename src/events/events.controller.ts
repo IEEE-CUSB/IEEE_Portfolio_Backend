@@ -75,6 +75,18 @@ export class EventsController {
     type: String,
     description: 'Filter by event category ID',
   })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['upcoming', 'completed'],
+    description: 'Filter by upcoming/ongoing or completed events',
+  })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    enum: ['asc', 'desc'],
+    description: 'Sort order by start_time (defaults to desc, or asc for upcoming)',
+  })
   findAll(
     @Req() req: Request & { user?: User },
     @Query('page') page: string = '1',
@@ -83,7 +95,14 @@ export class EventsController {
     @Query('location') location?: string,
     @Query('category_id') category_id?: string,
     @Query('include_unpublished') include_unpublished?: string,
+    @Query('status') status?: string,
+    @Query('sort') sort?: string,
   ) {
+    const normalizedStatus =
+      status === 'upcoming' || status === 'completed' ? status : undefined;
+    const normalizedSort =
+      sort === 'asc' || sort === 'desc' ? sort : undefined;
+
     return this.eventsService.findAll(
       parseInt(page),
       parseInt(limit),
@@ -92,6 +111,8 @@ export class EventsController {
       location,
       category_id,
       include_unpublished === 'true',
+      normalizedStatus,
+      normalizedSort,
     );
   }
 

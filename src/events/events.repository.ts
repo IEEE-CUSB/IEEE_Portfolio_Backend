@@ -7,6 +7,8 @@ export interface EventFilters {
   search?: string;
   location?: string;
   category_id?: string;
+  status?: 'upcoming' | 'completed';
+  sort?: 'asc' | 'desc';
   /** When true, only published events are returned. */
   publishedOnly: boolean;
 }
@@ -33,8 +35,24 @@ export class EventsRepository {
       query.where('event.is_published = :is_published', { is_published: true });
     }
 
+    if (filters.status === 'upcoming') {
+      query.andWhere('event.end_time >= NOW()');
+    } else if (filters.status === 'completed') {
+      query.andWhere('event.end_time < NOW()');
+    }
+
+    const sortDir =
+      filters.sort === 'asc'
+        ? 'ASC'
+        : filters.sort === 'desc'
+          ? 'DESC'
+          : filters.status === 'upcoming'
+            ? 'ASC'
+            : 'DESC';
+
     query
-      .orderBy('event.start_time', 'ASC')
+      .orderBy('event.start_time', sortDir)
+      .addOrderBy('images.sort_order', 'ASC')
       .skip((page - 1) * limit)
       .take(limit);
 
@@ -65,9 +83,14 @@ export class EventsRepository {
   }
 
   async findByIdWithRelations(id: string): Promise<Event | null> {
-    return this.eventsRepository.findOne({
-      where: { id },
-      relations: ['images', 'category'],
-    });
+    return this.eventsRepository
+      .createQueryBuilder('event')
+      .leftJoinAndSelect('event.images', 'images')
+      .leftJoinAndSelect('event.category', 'category')
+      .leftJoinAndSelect('event.speakers', 'speakers')
+      .where('event.id = :id', { id })
+      .orderBy('images.sort_order', 'ASC')
+      .addOrderBy('speakers.sort_order', 'ASC')
+      .getOne();
   }
 }

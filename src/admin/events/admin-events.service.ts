@@ -212,7 +212,7 @@ export class AdminEventsService {
   async remove(id: string) {
     const event = await this.eventsRepository.findOne({
       where: { id },
-      relations: ['images'],
+      relations: ['images', 'speakers'],
     });
 
     if (!event) {
@@ -223,6 +223,9 @@ export class AdminEventsService {
       event.image_public_id,
       ...(event.images || [])
         .map((image) => image.image_public_id)
+        .filter(Boolean),
+      ...(event.speakers || [])
+        .map((speaker) => speaker.image_public_id)
         .filter(Boolean),
     ].filter(Boolean) as string[];
 

@@ -8,6 +8,7 @@ import { Event } from './entities/event.entity';
 import { EventRegistration } from './entities/event-registration.entity';
 import { EventImage } from './entities/event-image.entity';
 import { EventQuestion } from './entities/event-question.entity';
+import { EventSpeaker } from './entities/event-speaker.entity';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { EventQuestion } from './entities/event-question.entity';
       EventRegistration,
       EventImage,
       EventQuestion,
+      EventSpeaker,
     ]),
   ],
   controllers: [EventsController],
