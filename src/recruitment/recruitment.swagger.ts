@@ -25,7 +25,7 @@ export const get_shared_applications_swagger = {
   operation: {
     summary: 'List the applications of a shared vacancy',
     description:
-      'Public, read-only. Uses the share token created by an admin (valid 7 days) instead of an account. ' +
+      'Public, read-only. Uses the share token created by an admin (valid 30 days) instead of an account. ' +
       'Returns every applicant of the one vacancy the token was issued for, with their profile and form answers. ' +
       "Each application also carries `other_applications`: the same applicant's applications to other vacancies " +
       "(vacancy title, status and date only, never the other forms' answers).",
@@ -38,7 +38,7 @@ export const get_shared_applications_swagger = {
         example: {
           data: {
             vacancy: { id: vacancy_example.id, title: vacancy_example.title },
-            expiresAt: '2025-12-10T10:30:00.000Z',
+            expiresAt: '2026-01-02T10:30:00.000Z',
             applications: [
               {
                 id: application_example.id,
@@ -84,7 +84,7 @@ export const get_shared_application_cv_swagger = {
   operation: {
     summary: "View a shared applicant's CV",
     description:
-      'Public, read-only. Uses the share token created by an admin (valid 7 days). ' +
+      'Public, read-only. Uses the share token created by an admin (valid 30 days). ' +
       'Streams the CV of an applicant to the shared vacancy, inline.',
   },
   responses: {
@@ -100,7 +100,7 @@ export const export_shared_applications_swagger = {
   operation: {
     summary: 'Export shared vacancy applications as Excel',
     description:
-      'Public, read-only. Uses the share token created by an admin (valid 7 days) instead of an account. Exports every applicant for the one vacancy the token was issued for: one row per applicant, with personal info, contact info, status, CV link, and one column per application question. No filters.',
+      'Public, read-only. Uses the share token created by an admin (valid 30 days) instead of an account. Exports every applicant for the one vacancy the token was issued for: one row per applicant, with personal info, contact info, status, CV link, and one column per application question. No filters.',
   },
   responses: {
     success: {

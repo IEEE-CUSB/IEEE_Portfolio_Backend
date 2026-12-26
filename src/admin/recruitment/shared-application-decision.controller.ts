@@ -20,7 +20,7 @@ import { AdminRecruitmentService } from './admin-recruitment.service';
 import { SharedApplicationDecisionDto } from './dto/shared-application-decision.dto';
 
 /**
- * Public (token-based) endpoint: whoever holds a valid share link (7 days)
+ * Public (token-based) endpoint: whoever holds a valid share link (30 days)
  * can accept or reject applications of that vacancy. Lives in the admin
  * module to reuse the decision + email logic, but is mounted outside
  * /admin so the admin auth middleware does not apply.
@@ -36,7 +36,7 @@ export class SharedApplicationDecisionController {
   @ApiOperation({
     summary: 'Accept or reject an application through a share link',
     description:
-      'Uses the share token created by an admin (valid 7 days). The decision is final and sends the decision email to the applicant. ' +
+      'Uses the share token created by an admin (valid 30 days). The decision is final and sends the decision email to the applicant. ' +
       'Requires acknowledged=true and the signer name; the signer, IP and user agent are logged.',
   })
   @ApiOkResponse({ description: 'Application status updated' })

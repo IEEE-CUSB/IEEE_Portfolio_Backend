@@ -81,6 +81,21 @@ describe('Shared application decision (e2e)', () => {
   const body = { status: 'ACCEPTED', message: '<p>Welcome!</p>', acknowledged: true, signed_by: 'Ahmed Fathy' };
   const url = (t: string, id: string) => `/recruitment/shared-applications/${t}/${id}/status`;
 
+  it('creates a 30-day share token for a vacancy', async () => {
+    const share = await admin.createApplicationShare(VACANCY_ID);
+    expect(share.expiresInDays).toBe(30);
+    const jwt = app.get(RecruitmentService)['jwtService'];
+    const payload = await jwt.verifyAsync<{
+      purpose: string;
+      vacancyId: string;
+      iat: number;
+      exp: number;
+    }>(share.token);
+    expect(payload.purpose).toBe('vacancy_applications_share');
+    expect(payload.vacancyId).toBe(VACANCY_ID);
+    expect(payload.exp - payload.iat).toBe(30 * 24 * 60 * 60);
+  });
+
   it('accepts a pending application with a valid link and sends one email', async () => {
     const res = await request(app.getHttpServer()).patch(url(await token(), APP_ID)).set('User-Agent', 'jest').send(body);
     expect(res.status).toBe(200);

@@ -23,6 +23,8 @@ import {
   VacancyQuestion,
 } from './entities/vacancy-question.entity';
 
+const APPLICATION_SHARE_DAYS = 30;
+
 @Injectable()
 export class RecruitmentService {
   constructor(
@@ -61,9 +63,9 @@ export class RecruitmentService {
     if (!vacancy) throw new NotFoundException('Vacancy not found');
     const token = await this.jwtService.signAsync(
       { purpose: 'vacancy_applications_share', vacancyId },
-      { expiresIn: '7d' },
+      { expiresIn: `${APPLICATION_SHARE_DAYS}d` },
     );
-    return { token, expiresInDays: 7 };
+    return { token, expiresInDays: APPLICATION_SHARE_DAYS };
   }
 
   async getSharedApplications(token: string) {
