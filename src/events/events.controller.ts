@@ -138,7 +138,7 @@ export class EventsController {
     return this.eventsService.getQuestions(id);
   }
 
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(OptionalJwtGuard)
   @Post(':id/register')
   @ApiBearerAuth()
   @ApiOperation(register_event_swagger.operation)
@@ -153,10 +153,15 @@ export class EventsController {
   @ResponseMessage(SUCCESS_MESSAGES.EVENT_REGISTERED)
   register(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: Request & { user: User },
+    @Req() req: Request & { user?: User },
     @Body() dto: SubmitAnswersDto,
   ) {
-    return this.eventsService.register(id, req.user, dto?.answers);
+    return this.eventsService.register(
+      id,
+      req.user ?? null,
+      dto?.answers,
+      dto?.guest_info,
+    );
   }
 
   @UseGuards(AuthGuard('jwt'))

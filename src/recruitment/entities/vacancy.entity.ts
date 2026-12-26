@@ -60,4 +60,10 @@ export class Vacancy {
 
   @Column({ type: 'enum', enum: Society, nullable: true })
   society!: Society | null;
+
+  @Column({ type: 'boolean', default: true })
+  requires_cv!: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  allow_guest_registration!: boolean;
 }

@@ -116,4 +116,7 @@ export class Workshop {
 
   @Column({ type: 'boolean', default: true })
   requires_cv!: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  allow_guest_registration!: boolean;
 }

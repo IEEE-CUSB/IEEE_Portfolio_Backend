@@ -12,8 +12,10 @@ import {
   Res,
   Query,
   UploadedFile,
+  UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { OptionalJwtGuard } from '../auth/guards/optional-jwt.guard';
 import {
   ApiTags,
   ApiOperation,
@@ -137,6 +139,7 @@ export class RecruitmentController {
   }
 
   @Post('vacancies/:id/apply')
+  @UseGuards(OptionalJwtGuard)
   @ApiOperation(apply_to_vacancy_swagger.operation)
   @ApiCreatedResponse(apply_to_vacancy_swagger.responses.success)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.ALREADY_APPLIED_OR_CLOSED)
@@ -150,7 +153,11 @@ export class RecruitmentController {
     @Param('id', ParseUUIDPipe) vacancyId: string,
     @Body() dto: ApplyToVacancyDto,
   ) {
-    return this.recruitmentService.applyToVacancy(req.user.id, vacancyId, dto);
+    return this.recruitmentService.applyToVacancy(
+      req.user?.id ?? null,
+      vacancyId,
+      dto,
+    );
   }
 
   @Get('my-applications')
@@ -200,6 +207,31 @@ export class RecruitmentController {
   @ResponseMessage('File uploaded successfully')
   async uploadApplicationFile(@UploadedFile() file: any) {
     return this.recruitmentService.uploadApplicationFile(file);
+  }
+
+  @Post('applications/upload-cv')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Upload CV (PDF) for guest or per-submission registration/application',
+  })
+  @ApiOkResponse({ description: 'CV uploaded successfully' })
+  @ApiBadRequestErrorResponse('Invalid CV file')
+  @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
+  @ResponseMessage('CV uploaded successfully')
+  async uploadGuestCv(@UploadedFile() file: any) {
+    return this.recruitmentService.uploadGuestCv(file);
   }
 
   @Get('shared-applications/:token/export/excel')

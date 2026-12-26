@@ -3,9 +3,10 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 
 import { Event } from './entities/event.entity';
 import { EventQuestion } from './entities/event-question.entity';
@@ -26,6 +27,10 @@ import { validateAnswers } from 'src/common/forms/validate-answers';
 // Registrations that consume event capacity.
 import { SEAT_TAKING } from 'src/common/registrations/registration-status';
 import { assertCvIfRequired } from 'src/common/registrations/require-cv';
+import {
+  GuestApplicantDto,
+  toGuestColumns,
+} from 'src/common/registrations/guest-applicant';
 
 @Injectable()
 export class EventsService {
@@ -122,11 +127,12 @@ export class EventsService {
     return this.enrichEventWithDetails(event, currentUser);
   }
 
-  // Register a user for an event.
+  // Register a user (or guest when allow_guest_registration is enabled) for an event.
   async register(
     eventId: string,
-    currentUser: User,
+    currentUser: User | null,
     answers?: Record<string, any>,
+    guestInfo?: GuestApplicantDto,
   ) {
     return this.dataSource.transaction(async (m) => {
       // Lock ONLY the event row.
@@ -139,11 +145,30 @@ export class EventsService {
         throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
       }
 
+      if (!currentUser && !event.allow_guest_registration) {
+        throw new UnauthorizedException(
+          'Please sign in to register for this event.',
+        );
+      }
+
       if (new Date() > event.registration_deadline) {
         throw new BadRequestException(ERROR_MESSAGES.EVENT_REGISTRATION_CLOSED);
       }
 
-      assertCvIfRequired(event, currentUser);
+      if (!currentUser && !guestInfo) {
+        throw new BadRequestException(
+          'Applicant details are required to register without an account.',
+        );
+      }
+
+      const guestCols =
+        event.allow_guest_registration && guestInfo
+          ? toGuestColumns(guestInfo)
+          : {};
+
+      const effectiveCv =
+        guestCols.guest_cv_file_key ?? currentUser?.cv_file_key ?? null;
+      assertCvIfRequired(event, { cv_file_key: effectiveCv });
 
       // Retrieve registration questions.
       const questions = await m.find(EventQuestion, {
@@ -154,16 +179,61 @@ export class EventsService {
       // Validate and create an answers snapshot.
       const snapshot = validateAnswers(questions, answers);
 
-      const existing = await m.findOne(EventRegistration, {
-        where: {
-          event_id: eventId,
-          user_id: currentUser.id,
-        },
-      });
+      let existing: EventRegistration | null = null;
+      if (currentUser) {
+        existing = await m.findOne(EventRegistration, {
+          where: {
+            event_id: eventId,
+            user_id: currentUser.id,
+          },
+        });
 
-      // Only cancelled registrations can register again.
-      if (existing && existing.status !== EventRegistrationStatus.CANCELLED) {
-        throw new ConflictException(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED);
+        // Only cancelled registrations can register again.
+        if (existing && existing.status !== EventRegistrationStatus.CANCELLED) {
+          throw new ConflictException(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED);
+        }
+
+        // Also guard against duplicate active registration by email (e.g. registered earlier as guest).
+        const emailToCheck = (
+          guestCols.guest_email ?? currentUser.email
+        )?.toLowerCase();
+        if (emailToCheck) {
+          const dupByEmail = await m
+            .createQueryBuilder(EventRegistration, 'reg')
+            .leftJoin('reg.user', 'u')
+            .where('reg.event_id = :eventId', { eventId })
+            .andWhere('reg.status <> :cancelled', {
+              cancelled: EventRegistrationStatus.CANCELLED,
+            })
+            .andWhere(
+              '(LOWER(reg.guest_email) = :email OR LOWER(u.email) = :email)',
+              { email: emailToCheck },
+            )
+            .getOne();
+          if (dupByEmail && dupByEmail.id !== existing?.id) {
+            throw new ConflictException(
+              ERROR_MESSAGES.EVENT_ALREADY_REGISTERED,
+            );
+          }
+        }
+      } else {
+        const guestEmail = guestCols.guest_email!;
+        const dup = await m
+          .createQueryBuilder(EventRegistration, 'reg')
+          .leftJoin('reg.user', 'u')
+          .where('reg.event_id = :eventId', { eventId })
+          .andWhere('reg.status <> :cancelled', {
+            cancelled: EventRegistrationStatus.CANCELLED,
+          })
+          .andWhere(
+            '(LOWER(reg.guest_email) = :email OR LOWER(u.email) = :email)',
+            { email: guestEmail },
+          )
+          .getOne();
+
+        if (dup) {
+          throw new ConflictException(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED);
+        }
       }
 
       // Count registrations consuming capacity.
@@ -186,15 +256,26 @@ export class EventsService {
         existing ??
         m.create(EventRegistration, {
           event_id: eventId,
-          user_id: currentUser.id,
+          user_id: currentUser?.id ?? null,
         });
 
       Object.assign(registration, {
         status,
         answers: snapshot,
+        ...guestCols,
       });
 
-      return m.save(registration);
+      try {
+        return await m.save(registration);
+      } catch (error) {
+        if (
+          error instanceof QueryFailedError &&
+          (error as any).driverError?.code === '23505'
+        ) {
+          throw new ConflictException(ERROR_MESSAGES.EVENT_ALREADY_REGISTERED);
+        }
+        throw error;
+      }
     });
   }
 

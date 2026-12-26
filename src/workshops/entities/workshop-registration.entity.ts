@@ -30,16 +30,16 @@ export class WorkshopRegistration {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column('uuid')
-  user_id!: string;
+  @Column({ type: 'uuid', nullable: true })
+  user_id!: string | null;
 
   @ManyToOne(() => User, {
-    nullable: false,
+    nullable: true,
     onUpdate: 'CASCADE',
     onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'user_id' })
-  user!: User;
+  user!: User | null;
 
   @Column('uuid')
   workshop_id!: string;
@@ -78,4 +78,28 @@ export class WorkshopRegistration {
 
   @Column({ type: 'jsonb', nullable: true })
   answers!: Record<string, any> | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  guest_name!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  guest_email!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  guest_phone!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  guest_university!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  guest_faculty!: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  guest_academic_year!: number | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  guest_major!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  guest_cv_file_key!: string | null;
 }

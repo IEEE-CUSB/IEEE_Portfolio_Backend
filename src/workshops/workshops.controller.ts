@@ -115,7 +115,7 @@ export class WorkshopsController {
     return this.workshopsService.getQuestions(id);
   }
 
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(OptionalJwtGuard)
   @Post(':id/register')
   @ApiBearerAuth()
   @ApiOperation(register_workshop_swagger.operation)
@@ -129,10 +129,15 @@ export class WorkshopsController {
   @ResponseMessage(SUCCESS_MESSAGES.WORKSHOP_REGISTERED)
   register(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: Request & { user: User },
+    @Req() req: Request & { user?: User },
     @Body() dto: SubmitAnswersDto,
   ) {
-    return this.workshopsService.register(id, req.user, dto?.answers);
+    return this.workshopsService.register(
+      id,
+      req.user ?? null,
+      dto?.answers,
+      dto?.guest_info,
+    );
   }
 
   @UseGuards(AuthGuard('jwt'))

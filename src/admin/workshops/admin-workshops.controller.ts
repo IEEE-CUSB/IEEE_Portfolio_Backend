@@ -8,6 +8,7 @@ import {
   Delete,
   Query,
   Req,
+  Res,
   ParseUUIDPipe,
   UseInterceptors,
   UploadedFile,
@@ -20,11 +21,12 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { AdminWorkshopsService } from './admin-workshops.service';
 import { CreateWorkshopDto } from './dto/create-workshop.dto';
 import { UpdateWorkshopDto } from './dto/update-workshop.dto';
@@ -192,6 +194,29 @@ export class AdminWorkshopsController {
       q.email,
       q.university,
     );
+  }
+
+  @Get(':id/registrations/:registrationId/cv')
+  @ApiOperation({ summary: 'View or download a workshop registration CV' })
+  @ApiProduces('application/pdf', 'application/octet-stream')
+  @ApiOkResponse({ description: 'CV streamed successfully' })
+  @ApiNotFoundErrorResponse('Registration or CV not found')
+  async viewRegistrationCv(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('registrationId', ParseUUIDPipe) registrationId: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+  ) {
+    const file = await this.adminWorkshopsService.getRegistrationCv(
+      id,
+      registrationId,
+    );
+    const disposition = download === 'true' ? 'attachment' : 'inline';
+    res.set({
+      'Content-Type': file.contentType,
+      'Content-Disposition': `${disposition}; filename="${file.fileName}"`,
+    });
+    res.send(file.fileBuffer);
   }
 
   @Patch(':id/registrations/:registrationId/status')

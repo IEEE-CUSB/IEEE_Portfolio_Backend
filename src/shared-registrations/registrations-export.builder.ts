@@ -1,5 +1,9 @@
 import * as ExcelJS from 'exceljs';
 import { formatAnswer, safeCell } from 'src/common/forms/excel-cells';
+import {
+  GuestApplicantColumns,
+  resolveApplicant,
+} from 'src/common/registrations/guest-applicant';
 
 export interface ExportQuestion {
   id: string;
@@ -7,8 +11,9 @@ export interface ExportQuestion {
   order: number;
 }
 
-export interface ExportRegistration {
+export interface ExportRegistration extends Partial<GuestApplicantColumns> {
   id: string;
+  user_id?: string | null;
   status: string;
   created_at: Date;
   updated_at: Date;
@@ -71,19 +76,19 @@ export async function buildRegistrationsWorkbook(
 
   for (const reg of registrations) {
     const answers = reg.answers ?? {};
-    const u = reg.user;
+    const u = resolveApplicant(reg);
     const row: Record<string, unknown> = {
       status: reg.status,
       created_at: fmtDate(reg.created_at),
-      name: safeCell(u?.name),
-      username: safeCell(u?.username),
-      email: safeCell(u?.email),
-      phone: safeCell(u?.phone),
-      university: safeCell(u?.university),
-      faculty: safeCell(u?.faculty),
-      major: safeCell(u?.major),
-      academic_year: u?.academic_year ?? '',
-      cv: u?.cv_file_key ? { text: 'View CV', hyperlink: cvUrl(reg) } : '',
+      name: safeCell(u.name),
+      username: safeCell(u.username),
+      email: safeCell(u.email),
+      phone: safeCell(u.phone),
+      university: safeCell(u.university),
+      faculty: safeCell(u.faculty),
+      major: safeCell(u.major),
+      academic_year: u.academic_year ?? '',
+      cv: u.cv_file_key ? { text: 'View CV', hyperlink: cvUrl(reg) } : '',
     };
     for (const c of questionColumns) {
       row[c.key] = safeCell(formatAnswer(answers[c.question.id]));

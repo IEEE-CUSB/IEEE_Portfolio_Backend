@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { Workshop } from './entities/workshop.entity';
@@ -16,6 +17,10 @@ import { validateAnswers } from 'src/common/forms/validate-answers';
 
 import { SEAT_TAKING } from 'src/common/registrations/registration-status';
 import { assertCvIfRequired } from 'src/common/registrations/require-cv';
+import {
+  GuestApplicantDto,
+  toGuestColumns,
+} from 'src/common/registrations/guest-applicant';
 
 @Injectable()
 export class WorkshopsService {
@@ -108,13 +113,20 @@ export class WorkshopsService {
 
   async register(
     workshopId: string,
-    currentUser: User,
+    currentUser: User | null,
     answers?: Record<string, any>,
+    guestInfo?: GuestApplicantDto,
   ) {
     const workshop = await this.workshopsRepository.findById(workshopId);
 
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
+    }
+
+    if (!currentUser && !workshop.allow_guest_registration) {
+      throw new UnauthorizedException(
+        'Please sign in to register for this workshop.',
+      );
     }
 
     if (new Date() > workshop.registration_deadline) {
@@ -123,24 +135,68 @@ export class WorkshopsService {
       );
     }
 
-    assertCvIfRequired(workshop, currentUser);
+    if (!currentUser && !guestInfo) {
+      throw new BadRequestException(
+        'Applicant details are required to register without an account.',
+      );
+    }
+
+    const guestCols =
+      workshop.allow_guest_registration && guestInfo
+        ? toGuestColumns(guestInfo)
+        : {};
+
+    const effectiveCv =
+      guestCols.guest_cv_file_key ?? currentUser?.cv_file_key ?? null;
+    assertCvIfRequired(workshop, { cv_file_key: effectiveCv });
 
     const questions = await this.workshopsRepository.findQuestions(workshopId);
 
     const snapshot = validateAnswers(questions, answers);
 
-    const existingRegistration =
-      await this.workshopsRepository.findRegistrationByWorkshopAndUser(
-        workshopId,
-        currentUser.id,
-      );
+    let existingRegistration: Awaited<
+      ReturnType<WorkshopsRepository['findRegistrationByWorkshopAndUser']>
+    > = null;
 
-    // Only CANCELLED registrations can register again.
-    if (
-      existingRegistration &&
-      existingRegistration.status !== WorkshopRegistrationStatus.CANCELLED
-    ) {
-      throw new ConflictException(ERROR_MESSAGES.WORKSHOP_ALREADY_REGISTERED);
+    if (currentUser) {
+      existingRegistration =
+        await this.workshopsRepository.findRegistrationByWorkshopAndUser(
+          workshopId,
+          currentUser.id,
+        );
+
+      // Only CANCELLED registrations can register again.
+      if (
+        existingRegistration &&
+        existingRegistration.status !== WorkshopRegistrationStatus.CANCELLED
+      ) {
+        throw new ConflictException(ERROR_MESSAGES.WORKSHOP_ALREADY_REGISTERED);
+      }
+
+      const emailToCheck = (
+        guestCols.guest_email ?? currentUser.email
+      )?.toLowerCase();
+      if (emailToCheck) {
+        const dupByEmail =
+          await this.workshopsRepository.findActiveRegistrationByWorkshopAndEmail(
+            workshopId,
+            emailToCheck,
+          );
+        if (dupByEmail && dupByEmail.id !== existingRegistration?.id) {
+          throw new ConflictException(
+            ERROR_MESSAGES.WORKSHOP_ALREADY_REGISTERED,
+          );
+        }
+      }
+    } else {
+      const dupByEmail =
+        await this.workshopsRepository.findActiveRegistrationByWorkshopAndEmail(
+          workshopId,
+          guestCols.guest_email!,
+        );
+      if (dupByEmail) {
+        throw new ConflictException(ERROR_MESSAGES.WORKSHOP_ALREADY_REGISTERED);
+      }
     }
 
     const registeredCount =
@@ -157,12 +213,13 @@ export class WorkshopsService {
       existingRegistration ??
       this.workshopsRepository.createRegistration({
         workshop_id: workshopId,
-        user_id: currentUser.id,
+        user_id: currentUser?.id ?? null,
       });
 
     Object.assign(registration, {
       status: WorkshopRegistrationStatus.PENDING,
       answers: snapshot,
+      ...guestCols,
     });
 
     try {

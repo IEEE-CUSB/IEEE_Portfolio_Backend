@@ -44,6 +44,24 @@ export class WorkshopsRepository {
     });
   }
 
+  async findActiveRegistrationByWorkshopAndEmail(
+    workshopId: string,
+    email: string,
+  ): Promise<WorkshopRegistration | null> {
+    return this.registrationRepository
+      .createQueryBuilder('reg')
+      .leftJoin('reg.user', 'u')
+      .where('reg.workshop_id = :workshopId', { workshopId })
+      .andWhere('reg.status <> :cancelled', {
+        cancelled: WorkshopRegistrationStatus.CANCELLED,
+      })
+      .andWhere(
+        '(LOWER(reg.guest_email) = :email OR LOWER(u.email) = :email)',
+        { email: email.trim().toLowerCase() },
+      )
+      .getOne();
+  }
+
   async findAllPaginated(
     page: number,
     limit: number,

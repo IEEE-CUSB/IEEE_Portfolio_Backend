@@ -53,7 +53,8 @@ export class ApplicationsRepository {
     const search = filters.search?.trim();
     if (search) {
       qb.andWhere(
-        '(user.name ILIKE :search OR user.email ILIKE :search OR user.university ILIKE :search)',
+        '(user.name ILIKE :search OR user.email ILIKE :search OR user.university ILIKE :search ' +
+          'OR application.guest_name ILIKE :search OR application.guest_email ILIKE :search OR application.guest_university ILIKE :search)',
         { search: `%${search}%` },
       );
     }
@@ -91,6 +92,39 @@ export class ApplicationsRepository {
       relations: ['vacancy'],
       order: { created_at: 'DESC' },
     });
+  }
+
+  /** All applications matching any of the given emails (guest or account email). */
+  async findByEmails(emails: string[]): Promise<Application[]> {
+    const normalized = [
+      ...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean)),
+    ];
+    if (!normalized.length) return [];
+    return this.applicationsRepository
+      .createQueryBuilder('application')
+      .leftJoinAndSelect('application.vacancy', 'vacancy')
+      .leftJoinAndSelect('application.user', 'user')
+      .where(
+        '(LOWER(application.guest_email) IN (:...emails) OR LOWER(user.email) IN (:...emails))',
+        { emails: normalized },
+      )
+      .orderBy('application.created_at', 'DESC')
+      .getMany();
+  }
+
+  async findByEmailAndVacancy(
+    vacancyId: string,
+    email: string,
+  ): Promise<Application | null> {
+    return this.applicationsRepository
+      .createQueryBuilder('application')
+      .leftJoin('application.user', 'user')
+      .where('application.vacancy_id = :vacancyId', { vacancyId })
+      .andWhere(
+        '(LOWER(application.guest_email) = :email OR LOWER(user.email) = :email)',
+        { email: email.trim().toLowerCase() },
+      )
+      .getOne();
   }
 
   async findById(id: string): Promise<Application | null> {

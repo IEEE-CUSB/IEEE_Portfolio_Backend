@@ -16,6 +16,7 @@ import { AdminWorkshopsService } from 'src/admin/workshops/admin-workshops.servi
 import { StorageService } from 'src/storage/storage.service';
 import { attachFileUrls } from 'src/common/forms/attach-file-urls';
 import { RegistrationStatus } from 'src/common/registrations/registration-status';
+import { resolveApplicant } from 'src/common/registrations/guest-applicant';
 import {
   buildRegistrationsWorkbook,
   ExportRegistration,
@@ -36,7 +37,7 @@ interface SharePayload {
   exp: number;
 }
 
-type RegistrationRow = ExportRegistration & { user_id: string };
+type RegistrationRow = ExportRegistration & { user_id: string | null };
 
 /**
  * Read-only links (valid 7 days) to an event's or a workshop's registrations,
@@ -81,35 +82,38 @@ export class SharedRegistrationsService {
       kind,
       target: { id: target.id, title: target.title },
       expiresAt: new Date(exp * 1000).toISOString(),
-      registrations: registrations.map((reg) => ({
-        id: reg.id,
-        status: reg.status,
-        created_at: reg.created_at,
-        answers: attachFileUrls(reg.answers, (key) =>
-          this.storageService.getFileUrl(key),
-        ),
-        user: reg.user
-          ? {
-              name: reg.user.name,
-              username: reg.user.username,
-              email: reg.user.email,
-              phone: reg.user.phone,
-              faculty: reg.user.faculty,
-              university: reg.user.university,
-              academic_year: reg.user.academic_year,
-              major: reg.user.major,
-              has_cv: Boolean(reg.user.cv_file_key),
-            }
-          : null,
-      })),
+      registrations: registrations.map((reg) => {
+        const applicant = resolveApplicant(reg);
+        return {
+          id: reg.id,
+          status: reg.status,
+          created_at: reg.created_at,
+          is_guest: applicant.is_guest,
+          answers: attachFileUrls(reg.answers, (key) =>
+            this.storageService.getFileUrl(key),
+          ),
+          user: {
+            name: applicant.name,
+            username: applicant.username,
+            email: applicant.email,
+            phone: applicant.phone,
+            faculty: applicant.faculty,
+            university: applicant.university,
+            academic_year: applicant.academic_year,
+            major: applicant.major,
+            has_cv: applicant.has_cv,
+          },
+        };
+      }),
     };
   }
 
   async getCv(token: string, registrationId: string) {
     const { kind, targetId } = await this.verify(token);
     const reg = await this.findRegistration(kind, targetId, registrationId);
-    if (!reg.user?.cv_file_key) throw new NotFoundException('CV not found');
-    return this.storageService.getFile(reg.user.cv_file_key);
+    const cvKey = resolveApplicant(reg).cv_file_key;
+    if (!cvKey) throw new NotFoundException('CV not found');
+    return this.storageService.getFile(cvKey);
   }
 
   async exportExcel(token: string) {
