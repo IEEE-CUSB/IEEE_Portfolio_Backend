@@ -11,31 +11,47 @@ import { Vacancy } from 'src/recruitment/entities/vacancy.entity';
 import { VacancyQuestion } from 'src/recruitment/entities/vacancy-question.entity';
 import { VacanciesRepository } from 'src/recruitment/vacancies.repository';
 import { AccessService } from 'src/access/access.service';
+import { RbacService } from 'src/rbac/rbac.service';
 
 describe('AdminRecruitmentService ownership', () => {
   const findOrgUnit = jest.fn();
+
   const orgUnitsRepository = {
     findOne: findOrgUnit,
   } as unknown as Repository<OrgUnit>;
+
   const ownershipService = new OrgUnitOwnershipService(orgUnitsRepository);
-  const vacancy = { id: 'vacancy-id', org_unit_id: 'owner-id' } as Vacancy;
+
+  const vacancy = {
+    id: 'vacancy-id',
+    org_unit_id: 'owner-id',
+  } as Vacancy;
+
   const preloadVacancy = jest.fn().mockResolvedValue(vacancy);
   const saveVacancy = jest.fn().mockResolvedValue(vacancy);
   const findVacancy = jest.fn().mockResolvedValue(vacancy);
   const findAllVacancies = jest.fn();
+
   const access = {
     can: jest.fn(),
     readableUnitIds: jest.fn(),
     accessibleUnitIds: jest.fn(),
   } as unknown as AccessService;
+
+  const rbac = {
+    assertCan: jest.fn().mockResolvedValue(undefined),
+  } as unknown as RbacService;
+
   const findApplication = jest.fn();
   const findApplicationsByFile = jest.fn();
+
   const applicationsRepository = {
     findByIdWithUserAndVacancy: findApplication,
     findByCvFileKeyWithVacancies: findApplicationsByFile,
     findByVacancyPaginated: jest.fn(),
     findByVacancy: jest.fn(),
   } as never;
+
   const vacanciesRepository = {
     preload: preloadVacancy,
     save: saveVacancy,
@@ -53,24 +69,34 @@ describe('AdminRecruitmentService ownership', () => {
     {} as Repository<VacancyQuestion>,
     ownershipService,
     access,
+    rbac,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+
+    findOrgUnit.mockReset();
+
     preloadVacancy.mockResolvedValue(vacancy);
     saveVacancy.mockResolvedValue(vacancy);
     findVacancy.mockResolvedValue(vacancy);
+
     findAllVacancies.mockReset();
-    access.can = jest.fn() as never;
-    access.readableUnitIds = jest.fn() as never;
-    access.accessibleUnitIds = jest.fn() as never;
-    (access.accessibleUnitIds as jest.Mock).mockResolvedValue(['owner-id']);
     findApplication.mockReset();
     findApplicationsByFile.mockReset();
+
+    (rbac.assertCan as jest.Mock).mockResolvedValue(undefined);
+
+    (access.can as jest.Mock).mockResolvedValue(false);
+    (access.readableUnitIds as jest.Mock).mockResolvedValue([]);
+    (access.accessibleUnitIds as jest.Mock).mockResolvedValue(['owner-id']);
   });
 
   it('updates an existing vacancy with a valid owner', async () => {
-    findOrgUnit.mockResolvedValue({ id: 'owner-id', type: 'society' });
+    findOrgUnit.mockResolvedValue({
+      id: 'owner-id',
+      type: 'society',
+    });
 
     await expect(
       service.updateVacancy(
@@ -81,6 +107,12 @@ describe('AdminRecruitmentService ownership', () => {
     ).resolves.toBe(vacancy);
 
     expect(saveVacancy).toHaveBeenCalledWith(vacancy);
+
+    expect(rbac.assertCan).toHaveBeenCalledWith(
+      'admin-id',
+      'vacancy:update',
+      'owner-id',
+    );
   });
 
   it('preserves vacancy ownership when an update omits org_unit_id', async () => {
@@ -94,14 +126,14 @@ describe('AdminRecruitmentService ownership', () => {
       id: 'vacancy-id',
       title: 'Updated vacancy',
     });
+
     expect(vacancy.org_unit_id).toBe('owner-id');
     expect(findOrgUnit).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid owner when updating an existing vacancy', async () => {
-    // findOrgUnit.mockResolvedValue({ id: 'owner-id', type: 'committee' });
-
     findOrgUnit.mockResolvedValue(null);
+
     await expect(
       service.updateVacancy(
         'vacancy-id',
@@ -119,7 +151,8 @@ describe('AdminRecruitmentService ownership', () => {
       status: 'PENDING',
       vacancy: { org_unit_id: 'other-unit' },
     });
-    (access.accessibleUnitIds as jest.Mock).mockResolvedValue([]);
+
+    (rbac.assertCan as jest.Mock).mockRejectedValue(new ForbiddenException());
 
     await expect(
       service.updateApplicationStatus(
@@ -128,7 +161,13 @@ describe('AdminRecruitmentService ownership', () => {
         undefined,
         'admin-id',
       ),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(rbac.assertCan).toHaveBeenCalledWith(
+      'admin-id',
+      'application:review',
+      'other-unit',
+    );
   });
 
   it('passes the authenticated user scope to the admin vacancy query', async () => {
@@ -146,12 +185,14 @@ describe('AdminRecruitmentService ownership', () => {
   });
 
   it('rejects application lists and exports outside the vacancy scope', async () => {
-    (access.can as jest.Mock).mockResolvedValue(false);
-    (access.readableUnitIds as jest.Mock).mockResolvedValue([]);
+    findVacancy.mockResolvedValue(vacancy);
+
+    (rbac.assertCan as jest.Mock).mockRejectedValue(new ForbiddenException());
 
     await expect(
       service.getApplications('vacancy-id', {} as never, 'admin-id'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
     await expect(
       service.exportApplicationsToExcel(
         'vacancy-id',
@@ -160,7 +201,7 @@ describe('AdminRecruitmentService ownership', () => {
         undefined,
         undefined,
       ),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('keeps an authorized pending status request readable', async () => {
@@ -169,8 +210,8 @@ describe('AdminRecruitmentService ownership', () => {
       status: 'PENDING',
       vacancy: { org_unit_id: 'owner-id' },
     };
+
     findApplication.mockResolvedValue(application);
-    (access.accessibleUnitIds as jest.Mock).mockResolvedValue(['owner-id']);
 
     await expect(
       service.updateApplicationStatus(
@@ -180,6 +221,12 @@ describe('AdminRecruitmentService ownership', () => {
         'admin-id',
       ),
     ).resolves.toBe(application);
+
+    expect(rbac.assertCan).toHaveBeenCalledWith(
+      'admin-id',
+      'application:review',
+      'owner-id',
+    );
   });
 
   it('fails closed when an application has no organizational relationship', async () => {
@@ -191,14 +238,20 @@ describe('AdminRecruitmentService ownership', () => {
 
     await expect(
       service.getApplicationCv('application-id', 'admin-id'),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    expect(access.can).not.toHaveBeenCalled();
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(rbac.assertCan).toHaveBeenCalledWith(
+      'admin-id',
+      'application:read',
+      undefined,
+    );
   });
 
   it('re-checks scope before downloading a file', async () => {
     findApplicationsByFile.mockResolvedValue([
       { vacancy: { org_unit_id: 'other-unit' } },
     ]);
+
     (access.can as jest.Mock).mockResolvedValue(false);
 
     await expect(
@@ -208,5 +261,11 @@ describe('AdminRecruitmentService ownership', () => {
         'admin-id',
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(access.can).toHaveBeenCalledWith(
+      'admin-id',
+      'application:read',
+      'other-unit',
+    );
   });
 });

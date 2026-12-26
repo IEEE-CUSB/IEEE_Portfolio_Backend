@@ -10,9 +10,11 @@ import {
   Req,
   ParseUUIDPipe,
   UseInterceptors,
+  UseGuards,
   UploadedFile,
   UploadedFiles,
 } from '@nestjs/common';
+
 import {
   ApiBearerAuth,
   ApiBody,
@@ -20,18 +22,22 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
+
 import { AdminWorkshopsService } from './admin-workshops.service';
+
 import { CreateWorkshopDto } from './dto/create-workshop.dto';
 import { UpdateWorkshopDto } from './dto/update-workshop.dto';
-// import { UpdateWorkshopRegistrationStatusDto } from 'src/workshops/dto/update-workshop-registration-status.dto';
 import { UpdateRegistrationStatusDto } from 'src/common/registrations/update-registration-status.dto';
 import { BulkRegisterWorkshopUsersDto } from './dto/bulk-register-workshop-users.dto';
+import { WorkshopRegistrationsQueryDto } from './dto/workshop-registrations-query.dto';
+
 import { User } from 'src/users/entities/user.entity';
+
 import {
   ApiBadRequestErrorResponse,
   ApiForbiddenErrorResponse,
@@ -39,11 +45,14 @@ import {
   ApiNotFoundErrorResponse,
   ApiUnauthorizedErrorResponse,
 } from 'src/decorators/swagger-error-responses.decorator';
+
 import {
   ERROR_MESSAGES,
   SUCCESS_MESSAGES,
 } from 'src/constants/swagger-messages';
+
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+
 import {
   admin_create_workshop_swagger,
   admin_update_workshop_swagger,
@@ -56,15 +65,19 @@ import {
   admin_update_workshop_registration_status_swagger,
   admin_bulk_register_workshop_swagger,
 } from './admin-workshops.swagger';
-import { WorkshopRegistrationsQueryDto } from './dto/workshop-registrations-query.dto';
+
+import { PermissionGuard } from 'src/rbac/permission.guard';
+import { RequirePermission } from 'src/rbac/require-permission.decorator';
 
 @ApiTags('admin/workshops')
 @Controller('admin/workshops')
 @ApiBearerAuth()
+@UseGuards(PermissionGuard)
 export class AdminWorkshopsController {
   constructor(private readonly adminWorkshopsService: AdminWorkshopsService) {}
 
   @Post()
+  @RequirePermission('workshop:create')
   @ApiOperation(admin_create_workshop_swagger.operation)
   @ApiCreatedResponse(admin_create_workshop_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -80,6 +93,7 @@ export class AdminWorkshopsController {
   }
 
   @Patch(':id')
+  @RequirePermission('workshop:update')
   @ApiOperation(admin_update_workshop_swagger.operation)
   @ApiOkResponse(admin_update_workshop_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -97,6 +111,7 @@ export class AdminWorkshopsController {
   }
 
   @Delete(':id')
+  @RequirePermission('workshop:delete')
   @ApiOperation(admin_delete_workshop_swagger.operation)
   @ApiOkResponse(admin_delete_workshop_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -104,11 +119,15 @@ export class AdminWorkshopsController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.WORKSHOP_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.WORKSHOP_DELETED)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminWorkshopsService.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request & { user: User },
+  ) {
+    return this.adminWorkshopsService.remove(id, req.user);
   }
 
   @Post(':id/image')
+  @RequirePermission('workshop:update')
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_primary_workshop_image_swagger.body)
@@ -124,11 +143,13 @@ export class AdminWorkshopsController {
   uploadPrimaryImage(
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() image: any,
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminWorkshopsService.uploadPrimaryImage(id, image);
+    return this.adminWorkshopsService.uploadPrimaryImage(id, image, req.user);
   }
 
   @Delete(':id/image')
+  @RequirePermission('workshop:update')
   @ApiOperation(admin_delete_primary_workshop_image_swagger.operation)
   @ApiOkResponse(admin_delete_primary_workshop_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -136,11 +157,15 @@ export class AdminWorkshopsController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.WORKSHOP_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.IMAGE_DELETED)
-  deletePrimaryImage(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminWorkshopsService.removePrimaryImage(id);
+  deletePrimaryImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request & { user: User },
+  ) {
+    return this.adminWorkshopsService.removePrimaryImage(id, req.user);
   }
 
   @Post(':id/images')
+  @RequirePermission('workshop:update')
   @UseInterceptors(FilesInterceptor('images', 10))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_workshop_images_swagger.body)
@@ -154,11 +179,13 @@ export class AdminWorkshopsController {
   uploadImages(
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFiles() images: any[],
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminWorkshopsService.addImages(id, images || []);
+    return this.adminWorkshopsService.addImages(id, images || [], req.user);
   }
 
   @Delete(':id/images/:imageId')
+  @RequirePermission('workshop:update')
   @ApiOperation(admin_delete_workshop_image_swagger.operation)
   @ApiOkResponse(admin_delete_workshop_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -169,11 +196,13 @@ export class AdminWorkshopsController {
   deleteImage(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('imageId', ParseUUIDPipe) imageId: string,
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminWorkshopsService.removeImage(id, imageId);
+    return this.adminWorkshopsService.removeImage(id, imageId, req.user);
   }
 
   @Get(':id/registrations')
+  @RequirePermission('workshop:registrations:read')
   @ApiOperation(admin_get_workshop_registrations_swagger.operation)
   @ApiOkResponse(admin_get_workshop_registrations_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -183,8 +212,10 @@ export class AdminWorkshopsController {
   getWorkshopRegistrations(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() q: WorkshopRegistrationsQueryDto,
+    @Req() req: Request & { user: User },
   ) {
     return this.adminWorkshopsService.getWorkshopRegistrations(
+      req.user,
       id,
       q.page,
       q.limit,
@@ -196,6 +227,7 @@ export class AdminWorkshopsController {
   }
 
   @Patch(':id/registrations/:registrationId/status')
+  @RequirePermission('workshop:registrations:update')
   @ApiOperation(admin_update_workshop_registration_status_swagger.operation)
   @ApiOkResponse(
     admin_update_workshop_registration_status_swagger.responses.success,
@@ -210,16 +242,19 @@ export class AdminWorkshopsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('registrationId', ParseUUIDPipe) registrationId: string,
     @Body() updateStatusDto: UpdateRegistrationStatusDto,
+    @Req() req: Request & { user: User },
   ) {
     return this.adminWorkshopsService.updateRegistrationStatus(
       id,
       registrationId,
       updateStatusDto.status,
       updateStatusDto.message,
+      req.user,
     );
   }
 
   @Post(':id/bulk-register')
+  @RequirePermission('workshop:registrations:bulk')
   @ApiOperation(admin_bulk_register_workshop_swagger.operation)
   @ApiCreatedResponse(admin_bulk_register_workshop_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -228,13 +263,15 @@ export class AdminWorkshopsController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.WORKSHOP_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage('Users registered successfully')
-  async bulkRegisterUsers(
+  bulkRegisterUsers(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() bulkRegisterDto: BulkRegisterWorkshopUsersDto,
+    @Req() req: Request & { user: User },
   ) {
     return this.adminWorkshopsService.bulkRegisterUsers(
       id,
       bulkRegisterDto.user_ids,
+      req.user,
     );
   }
 }

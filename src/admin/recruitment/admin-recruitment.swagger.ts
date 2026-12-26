@@ -1,271 +1,210 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
-import { Repository } from 'typeorm';
-import { AdminRecruitmentService } from './admin-recruitment.service';
-import { OrgUnit } from 'src/org-units/entities/org-unit.entity';
-import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
-import { Vacancy } from 'src/recruitment/entities/vacancy.entity';
-import { VacancyQuestion } from 'src/recruitment/entities/vacancy-question.entity';
-import { VacanciesRepository } from 'src/recruitment/vacancies.repository';
-import { AccessService } from 'src/access/access.service';
-import { RbacService } from 'src/rbac/rbac.service';
+import { SUCCESS_MESSAGES } from '../../constants/swagger-messages';
 
-describe('AdminRecruitmentService ownership', () => {
-  const findOrgUnit = jest.fn();
+const vacancy_example = {
+  id: 'v102dadc-0b17-4e83-812b-00103b606a1f',
+  title: 'Backend Developer',
+  description: 'Develop and maintain backend services.',
+  is_open: true,
+  created_at: '2025-12-03T10:30:00Z',
+  updated_at: '2025-12-03T10:30:00Z',
+};
 
-  const orgUnitsRepository = {
-    findOne: findOrgUnit,
-  } as unknown as Repository<OrgUnit>;
+const application_example = {
+  id: 'a102dadc-0b17-4e83-812b-00103b606a1f',
+  user_id: 'd102dadc-0b17-4e83-812b-00103b606a1f',
+  vacancy_id: 'v102dadc-0b17-4e83-812b-00103b606a1f',
+  status: 'PENDING',
+  extra_data: { why_join: 'I want to learn', portfolio: 'link' },
+  created_at: '2025-12-03T10:30:00Z',
+  updated_at: '2025-12-03T10:30:00Z',
+  user: {
+    id: 'd102dadc-0b17-4e83-812b-00103b606a1f',
+    name: 'Jane Smith',
+    username: 'janesmith',
+    email: 'jane.smith@ieee.org',
+    phone: '+201234567890',
+    university: 'Cairo University',
+    faculty: 'Engineering',
+    major: 'Computer Engineering',
+    academic_year: 3,
+  },
+  cv_url: 'https://example.com/a102dadc-0b17-4e83-812b-00103b606a1f/cv',
+};
 
-  const ownershipService = new OrgUnitOwnershipService(orgUnitsRepository);
+export const admin_create_vacancy_swagger = {
+  operation: {
+    summary: 'Create a new vacancy',
+    description: 'Admins can create a new vacancy.',
+  },
+  responses: {
+    success: {
+      description: 'Vacancy successfully created.',
+      schema: {
+        example: {
+          data: vacancy_example,
+          count: 1,
+          message: SUCCESS_MESSAGES.VACANCY_CREATED,
+        },
+      },
+    },
+  },
+};
 
-  const vacancy = {
-    id: 'vacancy-id',
-    org_unit_id: 'owner-id',
-  } as Vacancy;
+export const admin_update_vacancy_swagger = {
+  operation: {
+    summary: 'Update a vacancy',
+    description:
+      'Admins can update a vacancy, change its open status, and manage its application questions. Omit the questions property to leave existing questions unchanged. Send an empty questions array to remove all questions. Send an array of questions to update the question collection. Null or undefined values for question properties will leave those properties unchanged. To remove a question, omit it from the array.',
+  },
+  responses: {
+    success: {
+      description: 'Vacancy successfully updated.',
+      schema: {
+        example: {
+          data: vacancy_example,
+          count: 1,
+          message: SUCCESS_MESSAGES.VACANCY_UPDATED,
+        },
+      },
+    },
+  },
+};
 
-  const preloadVacancy = jest.fn().mockResolvedValue(vacancy);
-  const saveVacancy = jest.fn().mockResolvedValue(vacancy);
-  const findVacancy = jest.fn().mockResolvedValue(vacancy);
-  const findAllVacancies = jest.fn();
+export const admin_get_vacancies_swagger = {
+  operation: {
+    summary: 'Get all vacancies',
+    description:
+      'Admins can get all vacancies, both open and closed, paginated. Supports search by title or description, plus page/limit query parameters. `data.count` is the total number of matched vacancies, not the size of the current page.',
+  },
+  responses: {
+    success: {
+      description: 'Vacancies successfully retrieved.',
+      schema: {
+        example: {
+          data: {
+            vacancies: [vacancy_example],
+            count: 12,
+            page: 1,
+            limit: 10,
+            totalPages: 2,
+          },
+          count: 1,
+          message: SUCCESS_MESSAGES.VACANCIES_RETRIEVED,
+        },
+      },
+    },
+  },
+};
 
-  const access = {
-    can: jest.fn(),
-    readableUnitIds: jest.fn(),
-    accessibleUnitIds: jest.fn(),
-  } as unknown as AccessService;
+export const admin_get_applications_swagger = {
+  operation: {
+    summary: 'Get applications for a specific vacancy',
+    description:
+      'Admins can get a paginated list of applications for a specific vacancy, optionally filtered by date range and searched by applicant name, email, or university.',
+  },
+  responses: {
+    success: {
+      description: 'Applications successfully retrieved.',
+      schema: {
+        example: {
+          data: {
+            data: [application_example],
+            total: 50,
+            page: 1,
+            limit: 10,
+            totalPages: 5,
+          },
+          count: 1,
+          message: SUCCESS_MESSAGES.APPLICATIONS_RETRIEVED,
+        },
+      },
+    },
+  },
+};
 
-  const rbac = {
-    assertCan: jest.fn().mockResolvedValue(undefined),
-  } as unknown as RbacService;
+export const admin_update_application_status_swagger = {
+  operation: {
+    summary: 'Accept or reject an application',
+    description:
+      'Admins can accept or reject a PENDING application. The applicant is emailed the decision automatically. A decision is final: an application that was already accepted or rejected cannot be changed (400).',
+  },
+  responses: {
+    success: {
+      description: 'Application status successfully updated.',
+      schema: {
+        example: {
+          data: {
+            ...application_example,
+            status: 'ACCEPTED',
+          },
+          count: 1,
+          message: SUCCESS_MESSAGES.APPLICATION_STATUS_UPDATED,
+        },
+      },
+    },
+  },
+};
 
-  const findApplication = jest.fn();
-  const findApplicationsByFile = jest.fn();
+export const admin_export_applications_swagger = {
+  operation: {
+    summary: 'Export applications as Excel',
+    description:
+      'Exports applications for a vacancy to an .xlsx file: one row per applicant (latest application), with personal info, contact info, status, CV link, and one column per application question. Optional startDate/endDate/search filters match the applications list. Admin only.',
+  },
+  responses: {
+    success: {
+      description: 'Excel file exported successfully.',
+      schema: { type: 'string', format: 'binary' },
+      headers: {
+        'Content-Type': {
+          description:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          schema: { type: 'string' },
+        },
+        'Content-Disposition': {
+          description: 'Attachment with the generated .xlsx filename',
+          schema: { type: 'string' },
+        },
+      },
+    },
+  },
+};
 
-  const applicationsRepository = {
-    findByIdWithUserAndVacancy: findApplication,
-    findByCvFileKeyWithVacancies: findApplicationsByFile,
-    findByVacancyPaginated: jest.fn(),
-    findByVacancy: jest.fn(),
-  } as never;
+export const admin_delete_vacancy_swagger = {
+  operation: {
+    summary: 'Delete a vacancy',
+    description: 'Admins can delete a vacancy and all associated applications.',
+  },
+  responses: {
+    success: {
+      description: 'Vacancy successfully deleted.',
+      schema: {
+        example: {
+          data: { success: true },
+          count: 1,
+          message: SUCCESS_MESSAGES.VACANCY_DELETED,
+        },
+      },
+    },
+  },
+};
 
-  const vacanciesRepository = {
-    preload: preloadVacancy,
-    save: saveVacancy,
-    findById: findVacancy,
-    findAllPaginated: findAllVacancies,
-  } as unknown as VacanciesRepository;
-
-  const service = new AdminRecruitmentService(
-    {} as never,
-    {} as never,
-    vacanciesRepository,
-    applicationsRepository,
-    {} as never,
-    {} as never,
-    {} as Repository<VacancyQuestion>,
-    ownershipService,
-    access,
-    rbac,
-  );
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-
-    findOrgUnit.mockReset();
-
-    preloadVacancy.mockResolvedValue(vacancy);
-    saveVacancy.mockResolvedValue(vacancy);
-    findVacancy.mockResolvedValue(vacancy);
-
-    findAllVacancies.mockReset();
-    findApplication.mockReset();
-    findApplicationsByFile.mockReset();
-
-    (rbac.assertCan as jest.Mock).mockResolvedValue(undefined);
-
-    (access.can as jest.Mock).mockResolvedValue(false);
-    (access.readableUnitIds as jest.Mock).mockResolvedValue([]);
-    (access.accessibleUnitIds as jest.Mock).mockResolvedValue(['owner-id']);
-  });
-
-  it('updates an existing vacancy with a valid owner', async () => {
-    findOrgUnit.mockResolvedValue({
-      id: 'owner-id',
-      type: 'society',
-    });
-
-    await expect(
-      service.updateVacancy(
-        'vacancy-id',
-        { org_unit_id: 'owner-id' },
-        'admin-id',
-      ),
-    ).resolves.toBe(vacancy);
-
-    expect(saveVacancy).toHaveBeenCalledWith(vacancy);
-
-    expect(rbac.assertCan).toHaveBeenCalledWith(
-      'admin-id',
-      'vacancy:update',
-      'owner-id',
-    );
-  });
-
-  it('preserves vacancy ownership when an update omits org_unit_id', async () => {
-    await service.updateVacancy(
-      'vacancy-id',
-      { title: 'Updated vacancy' },
-      'admin-id',
-    );
-
-    expect(preloadVacancy).toHaveBeenCalledWith({
-      id: 'vacancy-id',
-      title: 'Updated vacancy',
-    });
-
-    expect(vacancy.org_unit_id).toBe('owner-id');
-    expect(findOrgUnit).not.toHaveBeenCalled();
-  });
-
-  it('rejects an invalid owner when updating an existing vacancy', async () => {
-    findOrgUnit.mockResolvedValue(null);
-
-    await expect(
-      service.updateVacancy(
-        'vacancy-id',
-        { org_unit_id: 'owner-id' },
-        'admin-id',
-      ),
-    ).rejects.toBeInstanceOf(BadRequestException);
-
-    expect(saveVacancy).not.toHaveBeenCalled();
-  });
-
-  it('rejects an application status update outside the vacancy scope', async () => {
-    findApplication.mockResolvedValue({
-      id: 'application-id',
-      status: 'PENDING',
-      vacancy: { org_unit_id: 'other-unit' },
-    });
-
-    (rbac.assertCan as jest.Mock).mockRejectedValue(new ForbiddenException());
-
-    await expect(
-      service.updateApplicationStatus(
-        'application-id',
-        'ACCEPTED',
-        undefined,
-        'admin-id',
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-
-    expect(rbac.assertCan).toHaveBeenCalledWith(
-      'admin-id',
-      'application:review',
-      'other-unit',
-    );
-  });
-
-  it('passes the authenticated user scope to the admin vacancy query', async () => {
-    findAllVacancies.mockResolvedValue({
-      items: [],
-      total: 0,
-      page: 1,
-      limit: 10,
-      totalPages: 0,
-    });
-
-    await service.getVacancies({} as never, 'admin-id');
-
-    expect(findAllVacancies).toHaveBeenCalledWith({}, access, 'admin-id');
-  });
-
-  it('rejects application lists and exports outside the vacancy scope', async () => {
-    findVacancy.mockResolvedValue(vacancy);
-
-    (rbac.assertCan as jest.Mock).mockRejectedValue(new ForbiddenException());
-
-    await expect(
-      service.getApplications('vacancy-id', {} as never, 'admin-id'),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-
-    await expect(
-      service.exportApplicationsToExcel(
-        'vacancy-id',
-        'admin-id',
-        undefined,
-        undefined,
-        undefined,
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('keeps an authorized pending status request readable', async () => {
-    const application = {
-      id: 'application-id',
-      status: 'PENDING',
-      vacancy: { org_unit_id: 'owner-id' },
-    };
-
-    findApplication.mockResolvedValue(application);
-
-    await expect(
-      service.updateApplicationStatus(
-        'application-id',
-        'PENDING',
-        undefined,
-        'admin-id',
-      ),
-    ).resolves.toBe(application);
-
-    expect(rbac.assertCan).toHaveBeenCalledWith(
-      'admin-id',
-      'application:review',
-      'owner-id',
-    );
-  });
-
-  it('fails closed when an application has no organizational relationship', async () => {
-    findApplication.mockResolvedValue({
-      id: 'application-id',
-      status: 'PENDING',
-      vacancy: null,
-    });
-
-    await expect(
-      service.getApplicationCv('application-id', 'admin-id'),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-
-    expect(rbac.assertCan).toHaveBeenCalledWith(
-      'admin-id',
-      'application:read',
-      undefined,
-    );
-  });
-
-  it('re-checks scope before downloading a file', async () => {
-    findApplicationsByFile.mockResolvedValue([
-      { vacancy: { org_unit_id: 'other-unit' } },
-    ]);
-
-    (access.can as jest.Mock).mockResolvedValue(false);
-
-    await expect(
-      service.downloadApplicationFile(
-        'applications/cv.pdf',
-        { set: jest.fn(), send: jest.fn() },
-        'admin-id',
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-
-    expect(access.can).toHaveBeenCalledWith(
-      'admin-id',
-      'application:read',
-      'other-unit',
-    );
-  });
-});
+export const admin_view_application_cv_swagger = {
+  operation: {
+    summary: 'View application CV',
+    description: 'Stream the CV file directly to the browser.',
+  },
+  responses: {
+    success: {
+      description: 'The CV file buffer.',
+      content: {
+        'application/pdf': {
+          schema: {
+            type: 'string',
+            format: 'binary',
+          },
+        },
+      },
+    },
+  },
+};

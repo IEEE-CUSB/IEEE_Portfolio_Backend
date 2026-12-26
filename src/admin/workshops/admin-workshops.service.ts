@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -29,9 +28,6 @@ import {
   RegistrationStatus,
   SEAT_TAKING,
 } from 'src/common/registrations/registration-status';
-import { AccessService } from 'src/access/access.service';
-import { RoleName } from 'src/roles/entities/role.entity';
-import { isImportTypeAssertionContainer } from 'typescript';
 import { RbacService } from 'src/rbac/rbac.service';
 
 const WORKSHOPS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
@@ -187,7 +183,12 @@ export class AdminWorkshopsService {
       await this.rbac.assertCan(currentUser.id, 'workshop:update', org_unit_id);
     }
 
-    await this.orgUnitOwnershipService.assertOwnerType(org_unit_id, 'workshop');
+    const targetOrgUnitId = org_unit_id ?? workshop.org_unit_id;
+
+    await this.orgUnitOwnershipService.assertOwnerType(
+      targetOrgUnitId,
+      'workshop',
+    );
 
     if (instructor_ids !== undefined) {
       const instructors = await this.instructorsRepository.find({
@@ -256,12 +257,18 @@ export class AdminWorkshopsService {
     });
   }
 
-  async uploadPrimaryImage(id: string, image: any) {
+  async uploadPrimaryImage(id: string, image: any, currentUser: User) {
     const workshop = await this.workshopsRepository.findOne({ where: { id } });
 
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
+
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:update',
+      workshop.org_unit_id,
+    );
 
     if (!image) {
       throw new BadRequestException(ERROR_MESSAGES.IMAGE_IS_REQUIRED);
@@ -285,12 +292,18 @@ export class AdminWorkshopsService {
     return savedWorkshop;
   }
 
-  async removePrimaryImage(id: string) {
+  async removePrimaryImage(id: string, currentUser: User) {
     const workshop = await this.workshopsRepository.findOne({ where: { id } });
 
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
+
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:update',
+      workshop.org_unit_id,
+    );
 
     if (!workshop.image_public_id) {
       throw new NotFoundException(ERROR_MESSAGES.IMAGE_NOT_FOUND);
@@ -306,7 +319,7 @@ export class AdminWorkshopsService {
     return workshop;
   }
 
-  async remove(id: string) {
+  async remove(id: string, currentUser: User) {
     const workshop = await this.workshopsRepository.findOne({
       where: { id },
       relations: ['images'],
@@ -315,6 +328,12 @@ export class AdminWorkshopsService {
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
+
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:delete',
+      workshop.org_unit_id,
+    );
 
     const publicIdsToDelete = [
       workshop.image_public_id,
@@ -334,7 +353,7 @@ export class AdminWorkshopsService {
     return { success: true };
   }
 
-  async addImages(workshopId: string, files: any[]) {
+  async addImages(workshopId: string, files: any[], currentUser: User) {
     const workshop = await this.workshopsRepository.findOne({
       where: { id: workshopId },
     });
@@ -342,6 +361,12 @@ export class AdminWorkshopsService {
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
+
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:update',
+      workshop.org_unit_id,
+    );
 
     if (!files || !files.length) {
       throw new BadRequestException(
@@ -371,7 +396,21 @@ export class AdminWorkshopsService {
     return this.workshopImagesRepository.save(images);
   }
 
-  async removeImage(workshopId: string, imageId: string) {
+  async removeImage(workshopId: string, imageId: string, currentUser: User) {
+    const workshop = await this.workshopsRepository.findOne({
+      where: { id: workshopId },
+    });
+
+    if (!workshop) {
+      throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
+    }
+
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:update',
+      workshop.org_unit_id,
+    );
+
     const image = await this.workshopImagesRepository.findOne({
       where: { id: imageId, workshop_id: workshopId },
     });
@@ -390,6 +429,7 @@ export class AdminWorkshopsService {
   }
 
   async getWorkshopRegistrations(
+    currentUser: User,
     workshopId: string,
     page: number = 1,
     limit: number = 10,
@@ -405,6 +445,12 @@ export class AdminWorkshopsService {
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
+
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:registrations:read',
+      workshop.org_unit_id,
+    );
 
     const skip = (page - 1) * limit;
 
@@ -452,8 +498,23 @@ export class AdminWorkshopsService {
     workshopId: string,
     registrationId: string,
     status: WorkshopRegistrationStatus,
-    message?: string,
+    message: string | undefined,
+    currentUser: User,
   ) {
+    const workshop = await this.workshopsRepository.findOne({
+      where: { id: workshopId },
+    });
+
+    if (!workshop) {
+      throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
+    }
+
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:registrations:update',
+      workshop.org_unit_id,
+    );
+
     const { reg, workshopTitle } = await this.dataSource.transaction(
       async (m) => {
         const workshop = await m.findOne(Workshop, {
@@ -524,6 +585,7 @@ export class AdminWorkshopsService {
   async bulkRegisterUsers(
     workshopId: string,
     userIds: string[],
+    currentUser: User,
   ): Promise<WorkshopRegistration[]> {
     const workshop = await this.workshopsRepository.findOne({
       where: { id: workshopId },
@@ -532,6 +594,12 @@ export class AdminWorkshopsService {
     if (!workshop) {
       throw new NotFoundException(ERROR_MESSAGES.WORKSHOP_NOT_FOUND);
     }
+
+    await this.rbac.assertCan(
+      currentUser.id,
+      'workshop:registrations:bulk',
+      workshop.org_unit_id,
+    );
 
     const users = await this.usersRepository.find({
       where: { id: In(userIds) },
