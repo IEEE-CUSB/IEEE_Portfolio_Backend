@@ -68,7 +68,7 @@ export class AdminEventsController {
   constructor(private readonly adminEventsService: AdminEventsService) {}
 
   @Post()
-  @RequirePermission('event:create', { access: 'write' })
+  @RequirePermission('event:create')
   @ApiOperation(admin_create_event_swagger.operation)
   @ApiCreatedResponse(admin_create_event_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -84,7 +84,7 @@ export class AdminEventsController {
   }
 
   @Patch(':id')
-  @RequirePermission('event:update', { access: 'write' })
+  @RequirePermission('event:update')
   @ApiOperation(admin_update_event_swagger.operation)
   @ApiOkResponse(admin_update_event_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -102,7 +102,7 @@ export class AdminEventsController {
   }
 
   @Post(':id/image')
-  @RequirePermission('event:update', { access: 'write' })
+  @RequirePermission('event:update')
   @UseInterceptors(FileInterceptor('image'))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_primary_event_image_swagger.body)
@@ -124,7 +124,7 @@ export class AdminEventsController {
   }
 
   @Delete(':id/image')
-  @RequirePermission('event:update', { access: 'write' })
+  @RequirePermission('event:update')
   @ApiOperation(admin_delete_primary_event_image_swagger.operation)
   @ApiOkResponse(admin_delete_primary_event_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -140,7 +140,7 @@ export class AdminEventsController {
   }
 
   @Delete(':id')
-  @RequirePermission('event:delete', { access: 'write' })
+  @RequirePermission('event:delete')
   @ApiOperation(admin_delete_event_swagger.operation)
   @ApiOkResponse(admin_delete_event_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -156,7 +156,7 @@ export class AdminEventsController {
   }
 
   @Post(':id/images')
-  @RequirePermission('event:update', { access: 'write' })
+  @RequirePermission('event:update')
   @UseInterceptors(FilesInterceptor('images', 10))
   @ApiConsumes('multipart/form-data')
   @ApiBody(admin_upload_event_images_swagger.body)
@@ -176,7 +176,7 @@ export class AdminEventsController {
   }
 
   @Delete(':id/images/:imageId')
-  @RequirePermission('event:update', { access: 'write' })
+  @RequirePermission('event:update')
   @ApiOperation(admin_delete_event_image_swagger.operation)
   @ApiOkResponse(admin_delete_event_image_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -193,7 +193,7 @@ export class AdminEventsController {
   }
 
   @Get(':id/registrations')
-  @RequirePermission('event:registrations:read', { access: 'read' })
+  @RequirePermission('event:registrations:read')
   @ApiOperation(admin_get_event_registrations_swagger.operation)
   @ApiOkResponse(admin_get_event_registrations_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -214,7 +214,7 @@ export class AdminEventsController {
   }
 
   @Patch(':id/registrations/:registrationId/status')
-  @RequirePermission('event:registrations:update', { access: 'write' })
+  @RequirePermission('event:registrations:update')
   @ApiOperation(admin_update_registration_status_swagger.operation)
   @ApiOkResponse(admin_update_registration_status_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -239,7 +239,7 @@ export class AdminEventsController {
   }
 
   @Post(':id/bulk-register')
-  @RequirePermission('event:registrations:bulk', { access: 'write' })
+  @RequirePermission('event:registrations:bulk')
   @ApiOperation(admin_bulk_register_swagger.operation)
   @ApiCreatedResponse(admin_bulk_register_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)

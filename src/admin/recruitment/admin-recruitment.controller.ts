@@ -76,7 +76,7 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.VACANCY_CREATED)
-  @RequirePermission('vacancy:create', { access: 'write' })
+  @RequirePermission('vacancy:create')
   createVacancy(
     @Body() dto: CreateVacancyDto,
     @Req() req: Request & { user: any },
@@ -93,7 +93,7 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.VACANCY_UPDATED)
-  @RequirePermission('vacancy:update', { access: 'write' })
+  @RequirePermission('vacancy:update')
   updateVacancy(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateVacancyDto,
@@ -109,7 +109,7 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.VACANCIES_RETRIEVED)
-  @RequirePermission('vacancy:update', { access: 'read' })
+  @RequirePermission('vacancy:update')
   getVacancies(
     @Req() req: Request & { user: any },
     @Query() query: VacanciesQueryDto,
@@ -125,7 +125,7 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.APPLICATIONS_RETRIEVED)
-  @RequirePermission('application:read', { access: 'read' })
+  @RequirePermission('application:read')
   getApplications(
     @Param('id', ParseUUIDPipe) vacancyId: string,
     @Query() query: ApplicationsQueryDto,
@@ -140,7 +140,7 @@ export class AdminRecruitmentController {
 
   @Post('vacancies/:id/applications/share')
   @ResponseMessage('Read-only application share link created')
-  @RequirePermission('application:read', { access: 'write' })
+  @RequirePermission('application:read')
   createApplicationShare(
     @Param('id', ParseUUIDPipe) vacancyId: string,
     @Req() req: Request & { user: any },
@@ -159,7 +159,7 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.APPLICATION_STATUS_UPDATED)
-  @RequirePermission('application:review', { access: 'write' })
+  @RequirePermission('application:review')
   updateApplicationStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateApplicationStatusDto,
@@ -186,7 +186,7 @@ export class AdminRecruitmentController {
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @RequirePermission('application:export', { access: 'read' })
+  @RequirePermission('application:export')
   async exportApplicationsToExcel(
     @Param('id', ParseUUIDPipe) vacancyId: string,
     @Res() res: Response,
@@ -220,7 +220,7 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.VACANCY_DELETED)
-  @RequirePermission('vacancy:delete', { access: 'write' })
+  @RequirePermission('vacancy:delete')
   deleteVacancy(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request & { user: any },
@@ -246,7 +246,7 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.IMAGE_UPLOADED)
-  @RequirePermission('vacancy:update', { access: 'write' })
+  @RequirePermission('vacancy:update')
   uploadVacancyImage(
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() image: any,
@@ -267,7 +267,7 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.IMAGE_DELETED)
-  @RequirePermission('vacancy:update', { access: 'write' })
+  @RequirePermission('vacancy:update')
   removeVacancyImage(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request & { user: any },
@@ -282,7 +282,7 @@ export class AdminRecruitmentController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.APPLICATION_NOT_FOUND)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
-  @RequirePermission('application:read', { access: 'read' })
+  @RequirePermission('application:read')
   async viewApplicationCv(
     @Param('id', ParseUUIDPipe) id: string,
     @Res() res: Response,
@@ -306,7 +306,7 @@ export class AdminRecruitmentController {
   @ApiOkResponse({ description: 'File downloaded successfully' })
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
-  @RequirePermission('application:read', { access: 'read' })
+  @RequirePermission('application:read')
   async downloadApplicationFile(
     @Query('key') fileKey: string,
     @Res() res: Response,

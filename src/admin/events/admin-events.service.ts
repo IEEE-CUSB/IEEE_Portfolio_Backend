@@ -3,7 +3,6 @@ import {
   Injectable,
   NotFoundException,
   Logger,
-  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, In } from 'typeorm';
@@ -29,7 +28,7 @@ import {
   RegistrationStatus,
   SEAT_TAKING,
 } from 'src/common/registrations/registration-status';
-import { AccessService } from 'src/access/access.service';
+import { RbacService } from 'src/rbac/rbac.service';
 
 const EVENTS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
   'EVENTS_PRIMARY_IMAGES_FILE_NAME',
@@ -63,7 +62,7 @@ export class AdminEventsService {
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
     private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
-    private readonly access: AccessService,
+    private readonly rbac: RbacService,
   ) {}
 
   private readonly logger = new Logger(AdminEventsService.name);
@@ -90,11 +89,7 @@ export class AdminEventsService {
   async create(dto: CreateEventDto, userId: string) {
     const { questions, ...fields } = dto;
 
-    await this.assertEventUnitPermission(
-      userId,
-      'event:create',
-      fields.org_unit_id,
-    );
+    await this.rbac.assertCan(userId, 'event:create', fields.org_unit_id);
 
     await this.orgUnitOwnershipService.assertOwnerType(
       fields.org_unit_id,
@@ -160,28 +155,16 @@ export class AdminEventsService {
       Object.keys(rest).some((key) => key !== 'is_published');
 
     if (changesOtherThanPublished) {
-      await this.assertEventUnitPermission(
-        userId,
-        'event:update',
-        event.org_unit_id,
-      );
+      await this.rbac.assertCan(userId, 'event:update', event.org_unit_id);
       if (targetOrgUnitId !== event.org_unit_id) {
-        await this.assertEventUnitPermission(
-          userId,
-          'event:update',
-          targetOrgUnitId,
-        );
+        await this.rbac.assertCan(userId, 'event:update', targetOrgUnitId);
       }
     }
     if (
       rest.is_published !== undefined &&
       rest.is_published !== event.is_published
     ) {
-      await this.assertEventUnitPermission(
-        userId,
-        'event:publish',
-        targetOrgUnitId,
-      );
+      await this.rbac.assertCan(userId, 'event:publish', targetOrgUnitId);
     }
 
     if (org_unit_id !== undefined) {
@@ -226,11 +209,7 @@ export class AdminEventsService {
   // we have also event images for the event, those are the additional images that can be displayed in a gallery or slider on the frontend
   async uploadPrimaryImage(id: string, image: any, userId: string) {
     const event = await this.getEventOrFail(id);
-    await this.assertEventUnitPermission(
-      userId,
-      'event:update',
-      event.org_unit_id,
-    );
+    await this.rbac.assertCan(userId, 'event:update', event.org_unit_id);
 
     if (!image) {
       throw new BadRequestException(ERROR_MESSAGES.IMAGE_IS_REQUIRED);
@@ -256,11 +235,7 @@ export class AdminEventsService {
 
   async removePrimaryImage(id: string, userId: string) {
     const event = await this.getEventOrFail(id);
-    await this.assertEventUnitPermission(
-      userId,
-      'event:update',
-      event.org_unit_id,
-    );
+    await this.rbac.assertCan(userId, 'event:update', event.org_unit_id);
 
     if (!event.image_public_id) {
       throw new NotFoundException(ERROR_MESSAGES.IMAGE_NOT_FOUND);
@@ -285,11 +260,7 @@ export class AdminEventsService {
     if (!event) {
       throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
     }
-    await this.assertEventUnitPermission(
-      userId,
-      'event:delete',
-      event.org_unit_id,
-    );
+    await this.rbac.assertCan(userId, 'event:delete', event.org_unit_id);
 
     const publicIdsToDelete = [
       event.image_public_id,
@@ -314,11 +285,7 @@ export class AdminEventsService {
   // for event images
   async addImages(eventId: string, files: any[], userId: string) {
     const event = await this.getEventOrFail(eventId);
-    await this.assertEventUnitPermission(
-      userId,
-      'event:update',
-      event.org_unit_id,
-    );
+    await this.rbac.assertCan(userId, 'event:update', event.org_unit_id);
 
     if (!files.length) {
       throw new BadRequestException(
@@ -349,11 +316,7 @@ export class AdminEventsService {
 
   async removeImage(eventId: string, imageId: string, userId: string) {
     const event = await this.getEventOrFail(eventId);
-    await this.assertEventUnitPermission(
-      userId,
-      'event:update',
-      event.org_unit_id,
-    );
+    await this.rbac.assertCan(userId, 'event:update', event.org_unit_id);
     const image = await this.eventImagesRepository.findOne({
       where: { id: imageId, event_id: eventId },
     });
@@ -378,28 +341,19 @@ export class AdminEventsService {
     userId: string,
   ) {
     const event = await this.getEventOrFail(eventId);
-    if (!event.org_unit_id) {
-      throw new ForbiddenException(ERROR_MESSAGES.FORBIDDEN_ACTION);
-    }
 
-    const readableUnitIds = await this.access.readableUnitIds(
+    await this.rbac.assertCan(
       userId,
       'event:registrations:read',
+      event.org_unit_id,
     );
-    if (!readableUnitIds.includes(event.org_unit_id)) {
-      return { data: [], total: 0, page, limit, totalPages: 0 };
-    }
 
     const skip = (page - 1) * limit;
 
     const [registrations, total] = await this.registrationsRepository
       .createQueryBuilder('registration')
       .leftJoinAndSelect('registration.user', 'user')
-      .innerJoin('registration.event', 'event')
       .where('registration.event_id = :eventId', { eventId })
-      .andWhere('event.org_unit_id IN (:...readableUnitIds)', {
-        readableUnitIds,
-      })
       .orderBy('registration.created_at', 'DESC')
       .skip(skip)
       .take(limit)
@@ -422,7 +376,7 @@ export class AdminEventsService {
     message?: string,
   ) {
     const event = await this.getEventOrFail(eventId);
-    await this.assertEventUnitPermission(
+    await this.rbac.assertCan(
       userId,
       'event:registrations:update',
       event.org_unit_id,
@@ -500,7 +454,7 @@ export class AdminEventsService {
     userId: string,
   ): Promise<EventRegistration[]> {
     const event = await this.getEventOrFail(eventId);
-    await this.assertEventUnitPermission(
+    await this.rbac.assertCan(
       userId,
       'event:registrations:bulk',
       event.org_unit_id,
@@ -566,19 +520,6 @@ export class AdminEventsService {
     const event = await this.eventsRepository.findOne({ where: { id } });
     if (!event) throw new NotFoundException(ERROR_MESSAGES.EVENT_NOT_FOUND);
     return event;
-  }
-
-  private async assertEventUnitPermission(
-    userId: string,
-    permission: string,
-    orgUnitId: string | null | undefined,
-  ) {
-    if (!orgUnitId) {
-      throw new ForbiddenException(ERROR_MESSAGES.FORBIDDEN_ACTION);
-    }
-    if (!(await this.access.can(userId, permission, orgUnitId))) {
-      throw new ForbiddenException(ERROR_MESSAGES.FORBIDDEN_ACTION);
-    }
   }
 
   private async sendEventDecisionEmail(

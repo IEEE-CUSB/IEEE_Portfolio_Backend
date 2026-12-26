@@ -3,29 +3,29 @@ import { SetMetadata, applyDecorators } from '@nestjs/common';
 export const REQUIRE_PERMISSION_KEY = 'rbac:require-permission';
 export const SKIP_PERMISSION_CHECK_KEY = 'rbac:skip-permission-check';
 
-export interface RequirePermissionOptions {
-  /** 'write' needs a concrete unit;
-   * 'read' = permission anywheres, rows narrowed by the scope helper. */
-  access?: 'read' | 'write';
-
-  /** Extracts the target org-unit id from the request (params/body/query). Required for 'write'. */
-  unit?: (req: any) => string | undefined;
-}
-
-export interface PermissionMetadata extends RequirePermissionOptions {
+/**
+ * Declares the permission required by a route.
+ *
+ * PermissionGuard uses this metadata to ensure that every protected
+ * route explicitly declares its required permission.
+ *
+ * Actual permission and organizational scope checks are performed
+ * by the service using RbacService.assertCan() against the resource's
+ * actual org_unit_id.
+ */
+export interface PermissionMetadata {
   permission: string;
 }
 
-/** Declares the permission ("resource:action") a route needs. Routes without it are denied by PermissionGuard. */
-export const RequirePermission = (
-  permission: string,
-  options: RequirePermissionOptions = {},
-) =>
+export const RequirePermission = (permission: string) =>
   SetMetadata<string, PermissionMetadata>(REQUIRE_PERMISSION_KEY, {
-    ...options,
     permission,
   });
 
-/** Explicit opt-out for routes that are intentionally outside RBAC (e.g. public). Greppable on purpose. */
+/**
+ * Explicitly opts a route out of RBAC enforcement.
+ * Use only for routes intentionally outside the permission system.
+ * Kept explicit and searchable for auditing.
+ */
 export const SkipPermissionCheck = () =>
   applyDecorators(SetMetadata(SKIP_PERMISSION_CHECK_KEY, true));

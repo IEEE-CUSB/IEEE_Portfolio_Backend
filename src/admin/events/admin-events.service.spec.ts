@@ -15,19 +15,28 @@ describe('AdminEventsService organizational scoping', () => {
   let usersRepository: any;
   let registrationsRepository: any;
   let dataSource: any;
-  let access: any;
+  let rbac: any;
   let service: AdminEventsService;
 
   beforeEach(() => {
     event.org_unit_id = 'unit-a';
     event.is_published = false;
-    eventsRepository = { findOne: jest.fn(), save: jest.fn() };
+
+    eventsRepository = {
+      findOne: jest.fn(),
+      save: jest.fn(),
+    };
+
     usersRepository = { find: jest.fn() };
-    registrationsRepository = { createQueryBuilder: jest.fn() };
+
+    registrationsRepository = {
+      createQueryBuilder: jest.fn(),
+    };
+
     dataSource = { transaction: jest.fn() };
-    access = {
-      can: jest.fn().mockResolvedValue(true),
-      readableUnitIds: jest.fn().mockResolvedValue(['unit-a']),
+
+    rbac = {
+      assertCan: jest.fn().mockResolvedValue(undefined),
     };
 
     service = new AdminEventsService(
@@ -40,17 +49,16 @@ describe('AdminEventsService organizational scoping', () => {
       dataSource,
       {},
       { assertOwnerType: jest.fn() },
-      access,
+      rbac,
     );
   });
 
   it('allows an in-scope registration list', async () => {
     eventsRepository.findOne.mockResolvedValue(event);
+
     const queryBuilder = {
       leftJoinAndSelect: jest.fn().mockReturnThis(),
-      innerJoin: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
-      andWhere: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
       skip: jest.fn().mockReturnThis(),
       take: jest.fn().mockReturnThis(),
@@ -58,6 +66,7 @@ describe('AdminEventsService organizational scoping', () => {
         .fn()
         .mockResolvedValue([[{ id: 'registration-1' }], 1]),
     };
+
     registrationsRepository.createQueryBuilder.mockReturnValue(queryBuilder);
 
     await expect(
@@ -69,54 +78,64 @@ describe('AdminEventsService organizational scoping', () => {
       limit: 10,
       totalPages: 1,
     });
+
+    expect(rbac.assertCan).toHaveBeenCalledWith(
+      'admin-1',
+      'event:registrations:read',
+      'unit-a',
+    );
+
+    expect(queryBuilder.where).toHaveBeenCalledWith(
+      'registration.event_id = :eventId',
+      { eventId: 'event-1' },
+    );
   });
 
-  it('returns no rows for an empty organizational scope', async () => {
+  it('denies registration-list access when RBAC rejects the event unit', async () => {
     eventsRepository.findOne.mockResolvedValue(event);
-    access.readableUnitIds.mockResolvedValue([]);
+
+    rbac.assertCan.mockRejectedValue(new ForbiddenException());
 
     await expect(
       service.getEventRegistrations('event-1', 1, 10, 'admin-1'),
-    ).resolves.toEqual({
-      data: [],
-      total: 0,
-      page: 1,
-      limit: 10,
-      totalPages: 0,
-    });
+    ).rejects.toThrow(ForbiddenException);
+
     expect(registrationsRepository.createQueryBuilder).not.toHaveBeenCalled();
   });
 
-  it('denies an update independently when AccessService excludes the event unit', async () => {
+  it('denies an update independently when RBAC excludes the event unit', async () => {
     eventsRepository.findOne.mockResolvedValue(event);
-    access.can.mockImplementation(
-      (_userId: string, _permission: string, unitId: string) =>
-        Promise.resolve(unitId === 'sibling-or-child-unit'),
-    );
+
+    rbac.assertCan.mockRejectedValue(new ForbiddenException());
 
     await expect(
       service.update('event-1', { title: 'Updated title' } as any, 'admin-1'),
     ).rejects.toThrow(ForbiddenException);
-    expect(access.can).toHaveBeenCalledWith(
+
+    expect(rbac.assertCan).toHaveBeenCalledWith(
       'admin-1',
       'event:update',
       'unit-a',
     );
+
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
-  it('denies sibling and expired/no-longer-active scopes through AccessService', async () => {
+  it('denies unauthorized bulk registration before loading users', async () => {
     eventsRepository.findOne.mockResolvedValue(event);
-    access.can.mockResolvedValue(false);
+
+    rbac.assertCan.mockRejectedValue(new ForbiddenException());
 
     await expect(
       service.bulkRegisterUsers('event-1', ['user-1'], 'admin-1'),
     ).rejects.toThrow(ForbiddenException);
+
     expect(usersRepository.find).not.toHaveBeenCalled();
   });
 
   it('fails closed for a missing event or a null event unit', async () => {
     eventsRepository.findOne.mockResolvedValueOnce(null);
+
     await expect(
       service.bulkRegisterUsers('missing', ['user-1'], 'admin-1'),
     ).rejects.toThrow(NotFoundException);
@@ -125,15 +144,20 @@ describe('AdminEventsService organizational scoping', () => {
       ...event,
       org_unit_id: null,
     });
+
+    rbac.assertCan.mockRejectedValue(new ForbiddenException());
+
     await expect(
       service.bulkRegisterUsers('event-1', ['user-1'], 'admin-1'),
     ).rejects.toThrow(ForbiddenException);
+
     expect(usersRepository.find).not.toHaveBeenCalled();
   });
 
   it('rejects unauthorized registration status updates before opening a transaction', async () => {
     eventsRepository.findOne.mockResolvedValue(event);
-    access.can.mockResolvedValue(false);
+
+    rbac.assertCan.mockRejectedValue(new ForbiddenException());
 
     await expect(
       service.updateRegistrationStatus(
@@ -144,11 +168,13 @@ describe('AdminEventsService organizational scoping', () => {
         undefined,
       ),
     ).rejects.toThrow(ForbiddenException);
+
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
   it('checks both source and target units when moving an event', async () => {
     eventsRepository.findOne.mockResolvedValue(event);
+
     dataSource.transaction.mockImplementation(async (callback: any) =>
       callback({
         save: jest.fn(),
@@ -162,13 +188,14 @@ describe('AdminEventsService organizational scoping', () => {
       'admin-1',
     );
 
-    expect(access.can).toHaveBeenNthCalledWith(
+    expect(rbac.assertCan).toHaveBeenNthCalledWith(
       1,
       'admin-1',
       'event:update',
       'unit-a',
     );
-    expect(access.can).toHaveBeenNthCalledWith(
+
+    expect(rbac.assertCan).toHaveBeenNthCalledWith(
       2,
       'admin-1',
       'event:update',
@@ -178,13 +205,14 @@ describe('AdminEventsService organizational scoping', () => {
 
   it('uses event:publish for publication changes', async () => {
     eventsRepository.findOne.mockResolvedValue(event);
+
     dataSource.transaction.mockImplementation(async (callback: any) =>
       callback({ save: jest.fn() }),
     );
 
     await service.update('event-1', { is_published: true } as any, 'admin-1');
 
-    expect(access.can).toHaveBeenCalledWith(
+    expect(rbac.assertCan).toHaveBeenCalledWith(
       'admin-1',
       'event:publish',
       'unit-a',

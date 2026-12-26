@@ -8,7 +8,6 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AccessService } from '../access/access.service';
 import { isAdminUser } from './admin-role.util';
 import {
   PermissionMetadata,
@@ -26,11 +25,15 @@ interface Decision {
 }
 
 /**
- * Mode semantics
- *  off     – inert; legacy AdminMiddleware is the only gate.
- *  shadow  – evaluate the new system, log disagreements with legacy, ALWAYS return the legacy outcome.
- *  enforce – the new decision is authoritative (default-deny).
- * The new decision is fail-closed: undecorated route, missing user, missing unit, or any error => deny.
+ * Mode semantics:
+ * off     – inert; legacy AdminMiddleware is the only gate.
+ * shadow  – evaluate route metadata and authentication, log disagreements
+ *           with legacy, ALWAYS return the legacy outcome.
+ * enforce – require explicit permission metadata and an authenticated user.
+ *
+ * Actual permission and organizational scope authorization are performed
+ * by services using RbacService.assertCan() against the resource's actual
+ * org_unit_id.
  */
 @Injectable()
 export class PermissionGuard implements CanActivate {
@@ -39,7 +42,6 @@ export class PermissionGuard implements CanActivate {
 
   constructor(
     private readonly reflector: Reflector,
-    private readonly access: AccessService,
     @Optional() @Inject(rbacMode.RBAC_MODE) mode?: rbacMode.RbacMode,
   ) {
     this.mode = mode ?? rbacMode.resolveRbacMode();
@@ -50,30 +52,25 @@ export class PermissionGuard implements CanActivate {
 
     const targets = [ctx.getHandler(), ctx.getClass()];
 
-    // for public routes
-    // get all and override gets the meta data of the exact route and if it is different than the class overall permission overrides it
-    // checks the route first then the controller
-    if (
-      this.reflector.getAllAndOverride<boolean>(
-        SKIP_PERMISSION_CHECK_KEY,
-        targets,
-      )
-    )
-      return true;
+    const skip = this.reflector.getAllAndOverride<boolean>(
+      SKIP_PERMISSION_CHECK_KEY,
+      targets,
+    );
+
+    if (skip) return true;
 
     const req = ctx.switchToHttp().getRequest();
-    const legacyAllowed = isAdminUser(req.user); // result of admin middleware
-    const next = await this.evaluate(
-      req,
-      this.reflector.getAllAndOverride<PermissionMetadata>(
-        REQUIRE_PERMISSION_KEY,
-        targets,
-      ),
-    ); // result of rbac
+    const legacyAllowed = isAdminUser(req.user);
+
+    const metadata = this.reflector.getAllAndOverride<PermissionMetadata>(
+      REQUIRE_PERMISSION_KEY,
+      targets,
+    );
+
+    const next = this.evaluate(req, metadata);
 
     if (this.mode === 'shadow') {
       if (next.allowed !== legacyAllowed) {
-        // if rbac != admin middleware
         this.logger.warn(
           JSON.stringify({
             event: 'rbac.shadow.mismatch',
@@ -88,50 +85,31 @@ export class PermissionGuard implements CanActivate {
         );
       }
 
-      return legacyAllowed; // never alters existing behaviour
+      return legacyAllowed;
     }
 
-    if (!next.allowed) throw new ForbiddenException(FORBIDDEN_ACTION);
+    if (!next.allowed) {
+      throw new ForbiddenException(FORBIDDEN_ACTION);
+    }
+
     return true;
   }
 
-  private async evaluate(
-    req: any,
-    meta?: PermissionMetadata,
-  ): Promise<Decision> {
-    // without decorator, returns false
-    if (!meta) return { allowed: false, reason: 'no-permission-declared' };
-
-    if (meta.access === undefined) {
-      return { allowed: false, reason: 'missing-access-level' };
+  private evaluate(req: any, meta?: PermissionMetadata): Decision {
+    if (!meta) {
+      return { allowed: false, reason: 'no-permission-declared' };
     }
-    if (meta.access !== 'read' && meta.access !== 'write') {
-      return { allowed: false, reason: 'invalid-access-level' };
+
+    if (!meta.permission?.trim()) {
+      return { allowed: false, reason: 'invalid-permission-metadata' };
     }
 
     const userId: string | undefined = req.user?.id;
 
-    // no user
-    if (!userId) return { allowed: false, reason: 'no-user' };
-
-    try {
-      // if read only, if user has permission on this unit allow
-      // doesn't have to have a unit
-      if (meta.access === 'read') {
-        const ok = await this.access.hasPermissionAnywhere(
-          userId,
-          meta.permission,
-        );
-        return { allowed: ok, reason: ok ? 'granted' : 'no-grant' };
-      }
-
-      const unitId = meta.unit?.(req);
-      if (!unitId) return { allowed: false, reason: 'write-without-unit' };
-      const ok = await this.access.can(userId, meta.permission, unitId);
-
-      return { allowed: ok, reason: ok ? 'granted' : 'no-grant-on-unit' };
-    } catch (e) {
-      return { allowed: false, reason: `error:${(e as Error).message}` };
+    if (!userId) {
+      return { allowed: false, reason: 'no-user' };
     }
+
+    return { allowed: true, reason: 'route-declared-and-authenticated' };
   }
 }
