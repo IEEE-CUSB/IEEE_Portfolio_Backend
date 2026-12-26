@@ -117,6 +117,14 @@ export class CreateEventDto {
   requires_cv?: boolean;
 
   @ApiPropertyOptional({
+    default: false,
+    description: 'Whether non-registered users (guests) can register',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allow_guest_registration?: boolean;
+
+  @ApiPropertyOptional({
     enum: EventLocationType,
     default: EventLocationType.PHYSICAL,
   })

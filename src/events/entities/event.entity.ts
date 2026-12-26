@@ -99,6 +99,9 @@ export class Event {
   @Column({ type: 'boolean', default: false })
   requires_cv!: boolean;
 
+  @Column({ type: 'boolean', default: false })
+  allow_guest_registration!: boolean;
+
   @Column({ type: 'int', unique: true, nullable: true })
   vtools_id!: number | null;
 

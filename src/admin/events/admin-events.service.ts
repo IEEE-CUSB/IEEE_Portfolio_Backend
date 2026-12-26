@@ -22,11 +22,16 @@ import { EventQuestion } from 'src/events/entities/event-question.entity';
 import { syncQuestions } from 'src/common/forms/sync-questions';
 
 import { MailService } from 'src/mail/mail.service';
+import { StorageService } from 'src/storage/storage.service';
 import {
   canTransition,
   RegistrationStatus,
   SEAT_TAKING,
 } from 'src/common/registrations/registration-status';
+import {
+  resolveApplicant,
+  withResolvedUser,
+} from 'src/common/registrations/guest-applicant';
 
 const EVENTS_PRIMARY_MEDIA_FOLDER = resolveMediaFolder(
   'EVENTS_PRIMARY_IMAGES_FILE_NAME',
@@ -59,6 +64,7 @@ export class AdminEventsService {
 
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
+    private readonly storageService: StorageService,
   ) {}
 
   private readonly logger = new Logger(AdminEventsService.name);
@@ -301,6 +307,10 @@ export class AdminEventsService {
     eventId: string,
     page: number = 1,
     limit: number = 10,
+    search?: string,
+    username?: string,
+    email?: string,
+    university?: string,
   ) {
     const event = await this.eventsRepository.findOne({
       where: { id: eventId },
@@ -312,21 +322,73 @@ export class AdminEventsService {
 
     const skip = (page - 1) * limit;
 
-    const [registrations, total] =
-      await this.registrationsRepository.findAndCount({
-        where: { event_id: eventId },
-        relations: ['user'],
-        skip,
-        take: limit,
-        order: { created_at: 'DESC' },
+    const qb = this.registrationsRepository
+      .createQueryBuilder('registration')
+      .leftJoinAndSelect('registration.user', 'user')
+      .where('registration.event_id = :eventId', { eventId })
+      .orderBy('registration.created_at', 'DESC')
+      .skip(skip)
+      .take(limit);
+
+    if (search) {
+      qb.andWhere(
+        '(user.name ILIKE :search OR user.username ILIKE :search OR user.email ILIKE :search ' +
+          'OR registration.guest_name ILIKE :search OR registration.guest_email ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    if (username) {
+      qb.andWhere('user.username ILIKE :username', {
+        username: `%${username}%`,
       });
+    }
+
+    if (email) {
+      qb.andWhere(
+        '(user.email ILIKE :email OR registration.guest_email ILIKE :email)',
+        { email: `%${email}%` },
+      );
+    }
+
+    if (university) {
+      qb.andWhere(
+        '(user.university = :university OR registration.guest_university = :university)',
+        { university },
+      );
+    }
+
+    const [registrations, total] = await qb.getManyAndCount();
 
     return {
-      data: registrations,
+      data: registrations.map((reg) => withResolvedUser(reg)),
       total,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async getRegistrationCv(eventId: string, registrationId: string) {
+    const reg = await this.registrationsRepository.findOne({
+      where: { id: registrationId, event_id: eventId },
+      relations: ['user'],
+    });
+    if (!reg) {
+      throw new NotFoundException(ERROR_MESSAGES.EVENT_REGISTRATION_NOT_FOUND);
+    }
+    const applicant = resolveApplicant(reg);
+    if (!applicant.cv_file_key) {
+      throw new NotFoundException('CV not found for this registration');
+    }
+    const file = await this.storageService.getFile(applicant.cv_file_key);
+    const safeName = (applicant.name || 'applicant')
+      .replace(/[^\w.-]+/g, '_')
+      .slice(0, 60);
+    return {
+      fileBuffer: file.fileBuffer,
+      contentType: file.contentType,
+      fileName: `${safeName}_CV.pdf`,
     };
   }
 
@@ -472,30 +534,26 @@ export class AdminEventsService {
   }
 
   private async sendEventDecisionEmail(
-    registration: EventRegistration & {
-      user?: { email?: string; name?: string };
-    },
+    registration: EventRegistration,
     status: RegistrationStatus,
     eventTitle: string,
     message?: string,
   ) {
     try {
-      if (!registration?.user?.email) {
+      const applicant = resolveApplicant(registration);
+      if (!applicant.email) {
         this.logger.warn(`No email found for registration ${registration.id}`);
         return;
       }
 
-      await this.mailService.sendRegistrationResultEmail(
-        registration.user.email,
-        {
-          name: registration.user.name,
-          decision:
-            status === RegistrationStatus.ACCEPTED ? 'accepted' : 'rejected',
-          kind: 'event',
-          title: eventTitle,
-          message,
-        },
-      );
+      await this.mailService.sendRegistrationResultEmail(applicant.email, {
+        name: applicant.name ?? '',
+        decision:
+          status === RegistrationStatus.ACCEPTED ? 'accepted' : 'rejected',
+        kind: 'event',
+        title: eventTitle,
+        message,
+      });
 
       this.logger.log(
         `Sent ${status} email for registration ${registration.id}`,

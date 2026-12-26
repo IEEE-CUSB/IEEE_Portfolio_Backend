@@ -4,6 +4,7 @@ import { Vacancy } from './entities/vacancy.entity';
 import { Application } from './entities/application.entity';
 import { VacancyQuestion } from './entities/vacancy-question.entity';
 import { formatAnswer, safeCell } from 'src/common/forms/excel-cells';
+import { resolveApplicant } from 'src/common/registrations/guest-applicant';
 
 const fmtDate = (d: Date) => d.toISOString().replace('T', ' ').slice(0, 19);
 
@@ -13,10 +14,13 @@ export async function buildApplicationsWorkbook(
   cvUrl: (app: Application) => string,
 ): Promise<{ fileBuffer: Buffer; fileName: string }> {
   // One row per applicant (list is newest-first, so we keep the latest)
-  const seenUsers = new Set<string>();
+  const seenApplicants = new Set<string>();
   const applications = allApplications.filter((app) => {
-    if (seenUsers.has(app.user_id)) return false;
-    seenUsers.add(app.user_id);
+    const key = app.user_id
+      ? `user:${app.user_id}`
+      : `guest:${app.guest_email?.toLowerCase() ?? app.id}`;
+    if (seenApplicants.has(key)) return false;
+    seenApplicants.add(key);
     return true;
   });
 
@@ -72,23 +76,23 @@ export async function buildApplicationsWorkbook(
 
   for (const app of applications) {
     const extra: Record<string, unknown> = app.extra_data ?? {};
-    const u = app.user;
+    const u = resolveApplicant(app);
 
     const row: Record<string, unknown> = {
       id: app.id,
       status: app.status,
       created_at: fmtDate(app.created_at),
       updated_at: fmtDate(app.updated_at),
-      name: safeCell(u?.name),
-      username: safeCell(u?.username),
-      email: safeCell(u?.email),
-      phone: safeCell(u?.phone),
-      university: safeCell(u?.university),
-      faculty: safeCell(u?.faculty),
-      major: safeCell(u?.major),
-      academic_year: u?.academic_year ?? '',
-      bio: safeCell(u?.bio),
-      cv: u?.cv_file_key ? { text: 'View CV', hyperlink: cvUrl(app) } : '',
+      name: safeCell(u.name),
+      username: safeCell(u.username),
+      email: safeCell(u.email),
+      phone: safeCell(u.phone),
+      university: safeCell(u.university),
+      faculty: safeCell(u.faculty),
+      major: safeCell(u.major),
+      academic_year: u.academic_year ?? '',
+      bio: safeCell(u.bio),
+      cv: u.cv_file_key ? { text: 'View CV', hyperlink: cvUrl(app) } : '',
     };
 
     for (const c of questionColumns) {

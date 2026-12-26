@@ -98,4 +98,20 @@ export class CreateVacancyDto {
   @IsOptional()
   @IsEnum(Society)
   society?: Society;
+
+  @ApiPropertyOptional({
+    default: true,
+    description: 'Whether applying needs an uploaded CV',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requires_cv?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Whether non-registered users (guests) can apply',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allow_guest_registration?: boolean;
 }

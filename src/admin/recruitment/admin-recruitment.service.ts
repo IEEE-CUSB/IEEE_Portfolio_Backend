@@ -29,6 +29,10 @@ import { Vacancy } from 'src/recruitment/entities/vacancy.entity';
 import { syncQuestions } from 'src/common/forms/sync-questions';
 import { attachFileUrls } from 'src/common/forms/attach-file-urls';
 import { getFrontendUrl } from 'src/common/utils/origins.util';
+import {
+  resolveApplicant,
+  withResolvedUser,
+} from 'src/common/registrations/guest-applicant';
 
 const VACANCIES_MEDIA_FOLDER = resolveMediaFolder(
   'VACANCIES_IMAGES_FILE_NAME',
@@ -149,15 +153,18 @@ export class AdminRecruitmentService {
         query,
       );
 
-    for (const app of items) {
-      if (app.user?.cv_file_key) {
-        (app as ApplicationWithCvUrl).cv_url =
-          `${getFrontendUrl()}/${app.id}/cv`;
+    const resolvedItems = items.map((app) => {
+      const normalized = withResolvedUser(app) as ApplicationWithCvUrl & {
+        is_guest: boolean;
+      };
+      if (resolveApplicant(app).has_cv) {
+        normalized.cv_url = `${getFrontendUrl()}/${app.id}/cv`;
       }
-    }
+      return normalized;
+    });
 
     return {
-      data: items,
+      data: resolvedItems,
       total,
       page,
       limit,
@@ -224,13 +231,14 @@ export class AdminRecruitmentService {
   }
 
   private async sendDecisionEmail(
-    application: Application & { user?: { email?: string; name?: string } },
+    application: Application,
     status: 'ACCEPTED' | 'REJECTED',
     message?: string,
   ) {
     // The decision is already saved, so a mail problem must never fail the request
     try {
-      if (!application?.user?.email) {
+      const applicant = resolveApplicant(application);
+      if (!applicant.email) {
         this.logger.warn(`No email found for application ${application.id}`);
         return;
       }
@@ -239,16 +247,13 @@ export class AdminRecruitmentService {
         application.vacancy_id,
       );
 
-      await this.mailService.sendRecruitmentResultEmail(
-        application.user.email,
-        {
-          name: application.user.name,
-          decision: status === 'ACCEPTED' ? 'accepted' : 'rejected',
-          vacancyTitle: vacancy?.title,
-          society: vacancy?.society,
-          message,
-        },
-      );
+      await this.mailService.sendRecruitmentResultEmail(applicant.email, {
+        name: applicant.name ?? '',
+        decision: status === 'ACCEPTED' ? 'accepted' : 'rejected',
+        vacancyTitle: vacancy?.title,
+        society: vacancy?.society,
+        message,
+      });
       this.logger.log(`Sent ${status} email for application ${application.id}`);
     } catch (error) {
       this.logger.error(
@@ -274,11 +279,14 @@ export class AdminRecruitmentService {
     });
 
     // One row per applicant (list is newest-first, so we keep the latest)
-    const seenUsers = new Set<string>();
+    const seenApplicants = new Set<string>();
     const applications = all
       .filter((app) => {
-        if (seenUsers.has(app.user_id)) return false;
-        seenUsers.add(app.user_id);
+        const key = app.user_id
+          ? `user:${app.user_id}`
+          : `guest:${app.guest_email?.toLowerCase() ?? app.id}`;
+        if (seenApplicants.has(key)) return false;
+        seenApplicants.add(key);
         return true;
       })
       .map((app) => ({
@@ -340,23 +348,23 @@ export class AdminRecruitmentService {
 
     for (const app of applications) {
       const extra: Record<string, unknown> = app.extra_data ?? {};
-      const u = app.user;
+      const u = resolveApplicant(app);
 
       const row: Record<string, unknown> = {
         id: app.id,
         status: app.status,
         created_at: app.created_at.toISOString().replace('T', ' ').slice(0, 19),
         updated_at: app.updated_at.toISOString().replace('T', ' ').slice(0, 19),
-        name: safeCell(u?.name),
-        username: safeCell(u?.username),
-        email: safeCell(u?.email),
-        phone: safeCell(u?.phone),
-        university: safeCell(u?.university),
-        faculty: safeCell(u?.faculty),
-        major: safeCell(u?.major),
-        academic_year: u?.academic_year ?? '',
-        bio: safeCell(u?.bio),
-        cv: u?.cv_file_key
+        name: safeCell(u.name),
+        username: safeCell(u.username),
+        email: safeCell(u.email),
+        phone: safeCell(u.phone),
+        university: safeCell(u.university),
+        faculty: safeCell(u.faculty),
+        major: safeCell(u.major),
+        academic_year: u.academic_year ?? '',
+        bio: safeCell(u.bio),
+        cv: u.cv_file_key
           ? {
               text: 'View CV',
               hyperlink: `${getFrontendUrl()}/${app.id}/cv`,
@@ -424,10 +432,18 @@ export class AdminRecruitmentService {
     if (!application) {
       throw new NotFoundException(ERROR_MESSAGES.APPLICATION_NOT_FOUND);
     }
-    if (!application.user?.cv_file_key) {
-      throw new NotFoundException('CV file not found for this user');
+    const applicant = resolveApplicant(application);
+    if (!applicant.cv_file_key) {
+      throw new NotFoundException('CV file not found for this application');
     }
-    return this.storageService.getFile(application.user.cv_file_key);
+    const file = await this.storageService.getFile(applicant.cv_file_key);
+    const safeName = (applicant.name || 'applicant')
+      .replace(/[^\w.-]+/g, '_')
+      .slice(0, 60);
+    return {
+      ...file,
+      fileName: `${safeName}_CV.pdf`,
+    };
   }
 
   private async getVacancyOrFail(id: string) {

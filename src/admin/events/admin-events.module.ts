@@ -9,10 +9,12 @@ import { AdminEventsService } from './admin-events.service';
 import { EventQuestion } from 'src/events/entities/event-question.entity';
 import { EventSpeaker } from 'src/events/entities/event-speaker.entity';
 import { MailModule } from 'src/mail/mail.module';
+import { StorageModule } from 'src/storage/storage.module';
 
 @Module({
   imports: [
     MailModule,
+    StorageModule,
     TypeOrmModule.forFeature([
       Event,
       EventImage,

@@ -8,6 +8,7 @@ import {
   Get,
   Query,
   Req,
+  Res,
   ParseUUIDPipe,
   UploadedFile,
   UploadedFiles,
@@ -19,11 +20,12 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { AdminEventsService } from './admin-events.service';
 import { CreateEventDto } from 'src/admin/events/dto/create-event.dto';
 import { UpdateEventDto } from 'src/admin/events/dto/update-event.dto';
@@ -55,7 +57,7 @@ import {
   admin_bulk_register_swagger,
 } from './admin-events.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
-import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
+import { WorkshopRegistrationsQueryDto } from 'src/admin/workshops/dto/workshop-registrations-query.dto';
 
 @ApiTags('admin/events')
 @Controller('admin/events')
@@ -180,9 +182,40 @@ export class AdminEventsController {
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   getEventRegistrations(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() q: PaginationQueryDto,
+    @Query() q: WorkshopRegistrationsQueryDto,
   ) {
-    return this.adminEventsService.getEventRegistrations(id, q.page, q.limit);
+    return this.adminEventsService.getEventRegistrations(
+      id,
+      q.page,
+      q.limit,
+      q.search,
+      q.username,
+      q.email,
+      q.university,
+    );
+  }
+
+  @Get(':id/registrations/:registrationId/cv')
+  @ApiOperation({ summary: 'View or download a registration CV' })
+  @ApiProduces('application/pdf', 'application/octet-stream')
+  @ApiOkResponse({ description: 'CV streamed successfully' })
+  @ApiNotFoundErrorResponse('Registration or CV not found')
+  async viewRegistrationCv(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('registrationId', ParseUUIDPipe) registrationId: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+  ) {
+    const file = await this.adminEventsService.getRegistrationCv(
+      id,
+      registrationId,
+    );
+    const disposition = download === 'true' ? 'attachment' : 'inline';
+    res.set({
+      'Content-Type': file.contentType,
+      'Content-Disposition': `${disposition}; filename="${file.fileName}"`,
+    });
+    res.send(file.fileBuffer);
   }
 
   @Patch(':id/registrations/:registrationId/status')

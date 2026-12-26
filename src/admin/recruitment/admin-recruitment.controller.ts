@@ -237,12 +237,14 @@ export class AdminRecruitmentController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   async viewApplicationCv(
     @Param('id', ParseUUIDPipe) id: string,
+    @Query('download') download: string | undefined,
     @Res() res: Response,
   ) {
     const file = await this.adminRecruitmentService.getApplicationCv(id);
+    const disposition = download === 'true' ? 'attachment' : 'inline';
     res.set({
       'Content-Type': file.contentType,
-      'Content-Disposition': `inline; filename="CV.pdf"`,
+      'Content-Disposition': `${disposition}; filename="${file.fileName || 'CV.pdf'}"`,
     });
     res.send(file.fileBuffer);
   }
