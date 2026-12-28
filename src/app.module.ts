@@ -22,6 +22,7 @@ import { RecruitmentModule } from './recruitment/recruitment.module';
 import { AccessModule } from './access/access.module';
 import { RbacModule } from './rbac/rbac.module';
 import { REDIS_CLIENT } from './redis/redis.constants';
+import { MembershipsModule } from './memberships/memberships.module';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { REDIS_CLIENT } from './redis/redis.constants';
       imports: [RedisModule, PostgreSQLModule],
     }),
     RbacModule,
+    MembershipsModule,
   ],
   controllers: [AppController],
   providers: [
