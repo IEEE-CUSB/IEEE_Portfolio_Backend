@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OrgUnit, OrgUnitType } from './entities/org-unit.entity';
@@ -56,6 +60,21 @@ export class OrgUnitOwnershipService {
         `Organization unit type is not allowed for ${resource}`,
       );
     }
+  }
+
+  async getBranchOrgUnitId(): Promise<string> {
+    const branches = await this.orgUnitsRepository.find({
+      where: { type: OrgUnitType.BRANCH },
+      select: { id: true },
+    });
+
+    if (branches.length !== 1) {
+      throw new InternalServerErrorException(
+        `Expected exactly one branch, found ${branches.length}`,
+      );
+    }
+
+    return branches[0].id;
   }
 
   // assertInstructorWorkshopScopes(

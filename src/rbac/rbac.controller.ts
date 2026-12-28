@@ -27,7 +27,7 @@ export class RbacController {
   constructor(private readonly assignments: RoleAssignmentsService) {}
 
   @Post()
-  @RequirePermission('role:assign', { unit: (req) => req.body?.orgUnitId })
+  @RequirePermission('role:assign')
   @ApiOperation({ summary: 'Grant a role to a user on an org unit' })
   @ResponseMessage(SUCCESS_MESSAGES.ROLE_ASSIGNED)
   grant(@Body() dto: GrantRoleDto, @Req() req: Request & { user: User }) {
@@ -37,7 +37,7 @@ export class RbacController {
   // The unit is not in the URL, so the guard only checks "role:revoke anywhere".
   // The real per-unit check happens in RoleAssignmentsService.revoke().
   @Delete(':id')
-  @RequirePermission('role:revoke', { access: 'read' })
+  @RequirePermission('role:revoke')
   @ApiOperation({ summary: 'Revoke a role assignment' })
   @ResponseMessage(SUCCESS_MESSAGES.ROLE_ASSIGNMENT_REVOKED)
   revoke(

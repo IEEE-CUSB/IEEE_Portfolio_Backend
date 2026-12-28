@@ -9,6 +9,8 @@ import { UpdateBoardMemberDto } from './dto/update-board-member.dto';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 import { MediaService } from 'src/media/media.service';
 import { resolveMediaFolder } from 'src/media/media.utils';
+import { RbacService } from 'src/rbac/rbac.service';
+import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
 
 const BOARD_MEDIA_FOLDER = resolveMediaFolder(
   'BOARD_MEMBERS_IMAGES_FILE_NAME',
@@ -20,28 +22,40 @@ export class AdminBoardService {
   constructor(
     private readonly boardRepository: BoardRepository,
     private readonly mediaService: MediaService,
+    private readonly rbacService: RbacService,
+    private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
   ) {}
 
-  async create(createBoardMemberDto: CreateBoardMemberDto) {
+  async create(dto: CreateBoardMemberDto, userId: string) {
+    const branchId = await this.orgUnitOwnershipService.getBranchOrgUnitId();
+
+    await this.rbacService.assertCan(userId, 'board:create', branchId);
+
     const member = this.boardRepository.create({
-      ...createBoardMemberDto,
+      ...dto,
       image_url: null,
       image_public_id: null,
     });
 
-    return await this.boardRepository.save(member);
+    return this.boardRepository.save(member);
   }
 
-  async update(id: string, updateBoardMemberDto: UpdateBoardMemberDto) {
+  async update(id: string, dto: UpdateBoardMemberDto, userId: string) {
     const member = await this.getMemberOrFail(id);
+    const branchId = await this.orgUnitOwnershipService.getBranchOrgUnitId();
 
-    Object.assign(member, updateBoardMemberDto);
+    await this.rbacService.assertCan(userId, 'board:update', branchId);
+
+    Object.assign(member, dto);
 
     return this.boardRepository.save(member);
   }
 
-  async uploadImage(id: string, image: any) {
+  async uploadImage(id: string, image: any, userId: string) {
     const member = await this.getMemberOrFail(id);
+    const branchId = await this.orgUnitOwnershipService.getBranchOrgUnitId();
+
+    await this.rbacService.assertCan(userId, 'board:update', branchId);
 
     if (!image) {
       throw new BadRequestException(ERROR_MESSAGES.IMAGE_IS_REQUIRED);
@@ -65,8 +79,11 @@ export class AdminBoardService {
     return savedMember;
   }
 
-  async removeImage(id: string) {
+  async removeImage(id: string, userId: string) {
     const member = await this.getMemberOrFail(id);
+    const branchId = await this.orgUnitOwnershipService.getBranchOrgUnitId();
+
+    await this.rbacService.assertCan(userId, 'board:update', branchId);
 
     if (!member.image_public_id) {
       throw new NotFoundException(ERROR_MESSAGES.IMAGE_NOT_FOUND);
@@ -82,8 +99,11 @@ export class AdminBoardService {
     return member;
   }
 
-  async remove(id: string) {
+  async remove(id: string, userId: string) {
     const member = await this.getMemberOrFail(id);
+    const branchId = await this.orgUnitOwnershipService.getBranchOrgUnitId();
+
+    await this.rbacService.assertCan(userId, 'board:delete', branchId);
 
     await this.boardRepository.remove(member);
 
