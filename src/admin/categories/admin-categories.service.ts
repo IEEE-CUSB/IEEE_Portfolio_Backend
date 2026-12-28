@@ -17,6 +17,8 @@ import { Event } from 'src/events/entities/event.entity';
 import { Workshop } from 'src/workshops/entities/workshop.entity';
 import { Vacancy } from 'src/recruitment/entities/vacancy.entity';
 import { Committee } from 'src/committees/entities/committee.entity';
+import { OrgUnitOwnershipService } from 'src/org-units/org-unit-ownership.service';
+import { RbacService } from 'src/rbac/rbac.service';
 
 @Injectable()
 export class AdminCategoriesService {
@@ -32,17 +34,21 @@ export class AdminCategoriesService {
     private readonly vacancyRepo: Repository<Vacancy>,
     @InjectRepository(Committee)
     private readonly committeeRepo: Repository<Committee>,
+    private readonly rbacService: RbacService,
+    private readonly orgUnitOwnershipService: OrgUnitOwnershipService,
   ) {}
 
-  async create(createCategoryDto: CreateCategoryDto) {
+  async create(dto: CreateCategoryDto, userId: string) {
+    await this.assertCategoryPermission(userId, 'category:create');
     // Check for duplicate name + type
-    await this.assertNameIsFree(createCategoryDto.name, createCategoryDto.type);
+    await this.assertNameIsFree(dto.name, dto.type);
 
-    const category = this.categoriesRepository.create(createCategoryDto);
+    const category = this.categoriesRepository.create(dto);
     return await this.categoriesRepository.save(category);
   }
 
-  async update(id: string, updateCategoryDto: UpdateCategoryDto) {
+  async update(id: string, dto: UpdateCategoryDto, userId: string) {
+    await this.assertCategoryPermission(userId, 'category:update');
     const category = await this.categoriesRepository.findById(id);
 
     if (!category) {
@@ -50,15 +56,16 @@ export class AdminCategoriesService {
     }
 
     // Check for duplicate name if name is being updated
-    if (updateCategoryDto.name && updateCategoryDto.name !== category.name) {
-      await this.assertNameIsFree(updateCategoryDto.name, category.type);
+    if (dto.name && dto.name !== category.name) {
+      await this.assertNameIsFree(dto.name, category.type);
     }
 
-    Object.assign(category, updateCategoryDto);
+    Object.assign(category, dto);
     return await this.categoriesRepository.save(category);
   }
 
-  async getUsage(id: string) {
+  async getUsage(id: string, userId: string) {
+    await this.assertCategoryPermission(userId, 'category:read');
     const category = await this.categoriesRepository.findById(id);
     if (!category) {
       throw new NotFoundException(ERROR_MESSAGES.CATEGORY_NOT_FOUND);
@@ -89,7 +96,8 @@ export class AdminCategoriesService {
     return { usageCount };
   }
 
-  async remove(id: string) {
+  async remove(id: string, userId: string) {
+    await this.assertCategoryPermission(userId, 'category:delete');
     const category = await this.categoriesRepository.findById(id);
 
     if (!category) {
@@ -163,5 +171,18 @@ export class AdminCategoriesService {
     if (existing) {
       throw new ConflictException(ERROR_MESSAGES.CATEGORY_ALREADY_EXISTS);
     }
+  }
+
+  private async assertCategoryPermission(
+    userId: string,
+    permission:
+      | 'category:create'
+      | 'category:read'
+      | 'category:update'
+      | 'category:delete',
+  ): Promise<void> {
+    const branchId = await this.orgUnitOwnershipService.getBranchOrgUnitId();
+
+    await this.rbacService.assertCan(userId, permission, branchId);
   }
 }

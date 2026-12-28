@@ -7,6 +7,8 @@ import {
   Delete,
   Get,
   ParseUUIDPipe,
+  UseGuards,
+  Req,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -35,9 +37,13 @@ import {
   admin_delete_category_swagger,
 } from './admin-categories.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
+import { PermissionGuard } from 'src/rbac/permission.guard';
+import { RequirePermission } from 'src/rbac/require-permission.decorator';
+import { User } from 'src/users/entities/user.entity';
 
 @ApiTags('admin/categories')
 @Controller('admin/categories')
+@UseGuards(PermissionGuard)
 @ApiBearerAuth()
 export class AdminCategoriesController {
   constructor(
@@ -52,8 +58,12 @@ export class AdminCategoriesController {
   @ApiConflictErrorResponse(ERROR_MESSAGES.CATEGORY_ALREADY_EXISTS)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.CATEGORY_CREATED)
-  create(@Body() createCategoryDto: CreateCategoryDto) {
-    return this.adminCategoriesService.create(createCategoryDto);
+  @RequirePermission('category:create')
+  create(
+    @Body() createCategoryDto: CreateCategoryDto,
+    @Req() req: Request & { user: User },
+  ) {
+    return this.adminCategoriesService.create(createCategoryDto, req.user.id);
   }
 
   @Patch(':id')
@@ -65,11 +75,17 @@ export class AdminCategoriesController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.CATEGORY_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.CATEGORY_UPDATED)
+  @RequirePermission('category:update')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateCategoryDto: UpdateCategoryDto,
+    @Req() req: Request & { user: User },
   ) {
-    return this.adminCategoriesService.update(id, updateCategoryDto);
+    return this.adminCategoriesService.update(
+      id,
+      updateCategoryDto,
+      req.user.id,
+    );
   }
 
   @Get(':id/usage')
@@ -80,8 +96,12 @@ export class AdminCategoriesController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.CATEGORY_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage('Category usage retrieved successfully')
-  getUsage(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminCategoriesService.getUsage(id);
+  @RequirePermission('category:read')
+  getUsage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request & { user: User },
+  ) {
+    return this.adminCategoriesService.getUsage(id, req.user.id);
   }
 
   @Delete(':id')
@@ -93,7 +113,11 @@ export class AdminCategoriesController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.CATEGORY_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.CATEGORY_DELETED)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminCategoriesService.remove(id);
+  @RequirePermission('category:delete')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request & { user: User },
+  ) {
+    return this.adminCategoriesService.remove(id, req.user.id);
   }
 }
