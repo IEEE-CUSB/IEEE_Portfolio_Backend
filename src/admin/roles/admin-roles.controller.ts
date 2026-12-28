@@ -6,6 +6,7 @@ import {
   Param,
   Delete,
   ParseUUIDPipe,
+  Req,
 } from '@nestjs/common';
 import {
   ApiOkResponse,
@@ -37,13 +38,19 @@ import {
 } from './admin-roles.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 
+import { UseGuards } from '@nestjs/common';
+import { PermissionGuard } from 'src/rbac/permission.guard';
+import { RequirePermission } from 'src/rbac/require-permission.decorator';
+
 @Controller('admin/roles')
+@UseGuards(PermissionGuard)
 @ApiTags('admin/roles')
 @ApiBearerAuth()
 export class AdminRolesController {
   constructor(private readonly adminRolesService: AdminRolesService) {}
 
   @Post()
+  @RequirePermission('role:create')
   @ApiOperation(admin_create_role_swagger.operation)
   @ApiCreatedResponse(admin_create_role_swagger.responses.success)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.ROLE_ALREADY_EXISTS)
@@ -52,11 +59,12 @@ export class AdminRolesController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.ROLE_CREATED)
-  create(@Body() createRoleDto: CreateRoleDto) {
-    return this.adminRolesService.create(createRoleDto);
+  create(@Body() createRoleDto: CreateRoleDto, @Req() req: any) {
+    return this.adminRolesService.create(createRoleDto, req.user.id);
   }
 
   @Patch(':id')
+  @RequirePermission('role:update')
   @ApiOperation(admin_update_role_swagger.operation)
   @ApiOkResponse(admin_update_role_swagger.responses.success)
   @ApiBadRequestErrorResponse(ERROR_MESSAGES.ROLE_ALREADY_EXISTS)
@@ -68,11 +76,13 @@ export class AdminRolesController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateRoleDto: UpdateRoleDto,
+    @Req() req: any,
   ) {
-    return this.adminRolesService.update(id, updateRoleDto);
+    return this.adminRolesService.update(id, updateRoleDto, req.user.id);
   }
 
   @Delete(':id')
+  @RequirePermission('role:delete')
   @ApiOperation(admin_delete_role_swagger.operation)
   @ApiOkResponse(admin_delete_role_swagger.responses.success)
   @ApiUnauthorizedErrorResponse(ERROR_MESSAGES.INVALID_OR_EXPIRED_TOKEN)
@@ -80,7 +90,7 @@ export class AdminRolesController {
   @ApiNotFoundErrorResponse(ERROR_MESSAGES.ROLE_NOT_FOUND)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.ROLE_DELETED)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminRolesService.remove(id);
+  remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
+    return this.adminRolesService.remove(id, req.user.id);
   }
 }
