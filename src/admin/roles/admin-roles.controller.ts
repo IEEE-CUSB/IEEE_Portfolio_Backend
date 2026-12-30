@@ -41,6 +41,8 @@ import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import { UseGuards } from '@nestjs/common';
 import { PermissionGuard } from 'src/rbac/helpers/permission.guard';
 import { RequirePermission } from 'src/rbac/helpers/require-permission.decorator';
+import { User } from 'src/users/entities/user.entity';
+import { CreateCustomRoleDto } from './dto/create-custom-role.dto';
 
 @Controller('admin/roles')
 @UseGuards(PermissionGuard)
@@ -59,8 +61,11 @@ export class AdminRolesController {
   @ApiForbiddenErrorResponse(ERROR_MESSAGES.FORBIDDEN_ACTION)
   @ApiInternalServerError(ERROR_MESSAGES.INTERNAL_SERVER_ERROR)
   @ResponseMessage(SUCCESS_MESSAGES.ROLE_CREATED)
-  create(@Body() createRoleDto: CreateRoleDto, @Req() req: any) {
-    return this.adminRolesService.create(createRoleDto, req.user.id);
+  create(
+    @Body() dto: CreateCustomRoleDto,
+    @Req() req: Request & { user: User },
+  ) {
+    return this.adminRolesService.create(req.user.id, dto);
   }
 
   @Patch(':id')
