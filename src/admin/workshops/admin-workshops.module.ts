@@ -13,6 +13,7 @@ import { AdminWorkshopsService } from './admin-workshops.service';
 import { WorkshopQuestion } from 'src/workshops/entities/workshop-question.entity';
 import { MailModule } from 'src/mail/mail.module';
 import { OrgUnitsModule } from 'src/org-units/org-units.module';
+import { RbacModule } from 'src/rbac/rbac.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { OrgUnitsModule } from 'src/org-units/org-units.module';
     MediaModule,
     MailModule,
     OrgUnitsModule,
+    RbacModule,
   ],
   controllers: [AdminInstructorsController, AdminWorkshopsController],
   providers: [AdminInstructorsService, AdminWorkshopsService],

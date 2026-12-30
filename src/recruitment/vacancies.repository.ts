@@ -5,7 +5,7 @@ import { Vacancy } from './entities/vacancy.entity';
 import { VacanciesQueryDto } from 'src/admin/recruitment/dto/vacancies-query.dto';
 import { paginate, PaginatedResult } from 'src/common/utils/pagination.util';
 import { AccessService } from 'src/access/access.service';
-import { applyScope } from 'src/rbac/scope/apply-scope';
+import { applyScope } from 'src/rbac/helpers/apply-scope';
 
 @Injectable()
 export class VacanciesRepository {

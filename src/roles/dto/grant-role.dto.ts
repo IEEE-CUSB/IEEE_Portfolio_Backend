@@ -1,10 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsDateString,
-  IsOptional,
-  IsUUID,
-} from 'class-validator';
+import { IsBoolean, IsDateString, IsOptional, IsUUID } from 'class-validator';
 
 export class GrantRoleDto {
   @ApiProperty({
@@ -22,7 +17,8 @@ export class GrantRoleDto {
   roleId!: string;
 
   @ApiProperty({
-    description: 'The org unit (branch, society or committee) the role applies to',
+    description:
+      'The org unit (branch, society or committee) the role applies to',
     example: 'b5d9e3a7-2c46-4a18-9f05-6e1d8c3b7a42',
   })
   @IsUUID()

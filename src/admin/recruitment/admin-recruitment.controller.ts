@@ -46,8 +46,8 @@ import { ApplicationsQueryDto } from './dto/applications-query.dto';
 import { ResponseMessage } from '../../decorators/response-message.decorator';
 // already imported from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { PermissionGuard } from '../../rbac/permission.guard';
-import { RequirePermission } from '../../rbac/require-permission.decorator';
+import { PermissionGuard } from '../../rbac/helpers/permission.guard';
+import { RequirePermission } from '../../rbac/helpers/require-permission.decorator';
 import {
   admin_create_vacancy_swagger,
   admin_update_vacancy_swagger,

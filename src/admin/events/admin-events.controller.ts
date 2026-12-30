@@ -57,8 +57,8 @@ import {
 } from './admin-events.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
-import { PermissionGuard } from 'src/rbac/permission.guard';
-import { RequirePermission } from 'src/rbac/require-permission.decorator';
+import { PermissionGuard } from 'src/rbac/helpers/permission.guard';
+import { RequirePermission } from 'src/rbac/helpers/require-permission.decorator';
 
 @ApiTags('admin/events')
 @Controller('admin/events')

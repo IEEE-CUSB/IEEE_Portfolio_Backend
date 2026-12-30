@@ -39,8 +39,8 @@ import {
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 
 import { UseGuards } from '@nestjs/common';
-import { PermissionGuard } from 'src/rbac/permission.guard';
-import { RequirePermission } from 'src/rbac/require-permission.decorator';
+import { PermissionGuard } from 'src/rbac/helpers/permission.guard';
+import { RequirePermission } from 'src/rbac/helpers/require-permission.decorator';
 
 @Controller('admin/roles')
 @UseGuards(PermissionGuard)

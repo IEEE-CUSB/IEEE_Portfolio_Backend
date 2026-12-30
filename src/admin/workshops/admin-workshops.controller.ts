@@ -66,8 +66,8 @@ import {
   admin_bulk_register_workshop_swagger,
 } from './admin-workshops.swagger';
 
-import { PermissionGuard } from 'src/rbac/permission.guard';
-import { RequirePermission } from 'src/rbac/require-permission.decorator';
+import { PermissionGuard } from 'src/rbac/helpers/permission.guard';
+import { RequirePermission } from 'src/rbac/helpers/require-permission.decorator';
 
 @ApiTags('admin/workshops')
 @Controller('admin/workshops')

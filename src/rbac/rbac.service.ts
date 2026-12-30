@@ -1,7 +1,7 @@
 import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
 import { AccessService } from 'src/access/access.service';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
-import * as rbacMode from './rbac-mode';
+import * as rbacMode from './helpers/rbac-mode';
 
 @Injectable()
 export class RbacService {

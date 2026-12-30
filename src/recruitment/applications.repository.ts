@@ -5,7 +5,7 @@ import { Application } from './entities/application.entity';
 import { ApplicationsQueryDto } from 'src/admin/recruitment/dto/applications-query.dto';
 import { paginate, PaginatedResult } from 'src/common/utils/pagination.util';
 import { AccessService } from 'src/access/access.service';
-import { applyScope } from 'src/rbac/scope/apply-scope';
+import { applyScope } from 'src/rbac/helpers/apply-scope';
 
 export interface ApplicationFilters {
   startDate?: string;

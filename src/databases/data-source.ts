@@ -52,6 +52,7 @@ const base_config: any = {
     'src/workshops/entities/session-attendance.entity.ts',
     'src/events/entities/event-question.entity.ts',
     'src/workshops/entities/workshop-question.entity.ts',
+    'src/memberships/entities/membership.entity.ts',
   ],
 
   migrations: ['src/migrations/*{.ts,.js}'],

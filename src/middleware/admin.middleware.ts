@@ -9,9 +9,9 @@ import { Request, Response, NextFunction } from 'express';
 import { User } from 'src/users/entities/user.entity';
 import { ERROR_MESSAGES } from 'src/constants/swagger-messages';
 
-import { isAdminUser } from 'src/rbac/admin-role.util';
-import { RBAC_MODE } from 'src/rbac/rbac-mode';
-import type { RbacMode } from 'src/rbac/rbac-mode';
+import { isAdminUser } from 'src/rbac/helpers/admin-role.util';
+import { RBAC_MODE } from 'src/rbac/helpers/rbac-mode';
+import type { RbacMode } from 'src/rbac/helpers/rbac-mode';
 
 @Injectable()
 export class AdminMiddleware implements NestMiddleware {

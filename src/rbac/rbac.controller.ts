@@ -15,11 +15,11 @@ import { SUCCESS_MESSAGES } from 'src/constants/swagger-messages';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 import { GrantRoleDto } from 'src/roles/dto/grant-role.dto';
 import { User } from 'src/users/entities/user.entity';
-import { PermissionGuard } from './permission.guard';
-import { RequirePermission } from './require-permission.decorator';
+import { PermissionGuard } from './helpers/permission.guard';
+import { RequirePermission } from './helpers/require-permission.decorator';
 import { RoleAssignmentsService } from './role-assignments.service';
 
-@Controller('rbac/assignments')
+@Controller('roles/assignment')
 @ApiTags('rbac')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt'), PermissionGuard)

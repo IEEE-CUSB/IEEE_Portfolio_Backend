@@ -43,8 +43,8 @@ import {
 } from './admin-awards.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
 
-import { PermissionGuard } from 'src/rbac/permission.guard';
-import { RequirePermission } from 'src/rbac/require-permission.decorator';
+import { PermissionGuard } from 'src/rbac/helpers/permission.guard';
+import { RequirePermission } from 'src/rbac/helpers/require-permission.decorator';
 
 @ApiTags('admin/awards')
 @Controller('admin/awards')

@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RbacService } from './rbac.service';
-import { PermissionGuard } from './permission.guard';
-import { RBAC_MODE, resolveRbacMode } from './rbac-mode';
+import { PermissionGuard } from './helpers/permission.guard';
+import { RBAC_MODE, resolveRbacMode } from './helpers/rbac-mode';
 import { RoleAssignmentsService } from './role-assignments.service';
 import { RoleAssignmentsRepository } from './role-assignments.repository';
 import { Role } from 'src/roles/entities/role.entity';

@@ -37,8 +37,8 @@ import {
   admin_delete_category_swagger,
 } from './admin-categories.swagger';
 import { ResponseMessage } from 'src/decorators/response-message.decorator';
-import { PermissionGuard } from 'src/rbac/permission.guard';
-import { RequirePermission } from 'src/rbac/require-permission.decorator';
+import { PermissionGuard } from 'src/rbac/helpers/permission.guard';
+import { RequirePermission } from 'src/rbac/helpers/require-permission.decorator';
 import { User } from 'src/users/entities/user.entity';
 
 @ApiTags('admin/categories')

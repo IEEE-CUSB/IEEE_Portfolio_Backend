@@ -48,9 +48,11 @@ import {
 } from './admin-users.swagger';
 import { SuperAdminGuard } from 'src/auth/guards/super-admin.guard';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
+import { PermissionGuard } from 'src/rbac/helpers/permission.guard';
 
-@ApiTags('admin/users')
 @Controller('admin/users')
+@UseGuards(PermissionGuard)
+@ApiTags('admin/users')
 @ApiBearerAuth()
 export class AdminUsersController {
   constructor(private readonly adminUsersService: AdminUsersService) {}
