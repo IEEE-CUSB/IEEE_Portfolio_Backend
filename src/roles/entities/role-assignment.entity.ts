@@ -77,11 +77,11 @@ export class RoleAssignment {
    * Optional category filter: only committees of this category under org_unit_id
    * (e.g. a Webmaster = Section Supervisor at the Branch, category "IT").
    */
-  @Column({ type: 'uuid', nullable: true })
-  category_id!: string | null;
-  @ManyToOne(() => Category, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'category_id' })
-  category!: Category | null;
+  // @Column({ type: 'uuid', nullable: true })
+  // category_id!: string | null;
+  // @ManyToOne(() => Category, { nullable: true, onDelete: 'RESTRICT' })
+  // @JoinColumn({ name: 'category_id' })
+  // category!: Category | null;
 
   @Column({ type: 'timestamptz', default: () => 'now()' })
   starts_at!: Date;

@@ -8,7 +8,9 @@ import { RoleAssignment } from './entities/role-assignment.entity';
 import { AuditLog } from './entities/audit-log.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Role, Permission, RoleAssignment, AuditLog])],
+  imports: [
+    TypeOrmModule.forFeature([Role, Permission, RoleAssignment, AuditLog]),
+  ],
   controllers: [RolesController],
   providers: [RolesService],
   exports: [RolesService, TypeOrmModule],
